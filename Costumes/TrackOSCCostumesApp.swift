@@ -3,7 +3,9 @@
 //  TrackOSC Costumes (macOS)
 //
 //  Dresses tracked bodies, faces and hands in SVG costumes with named
-//  layers: bundled ones, or a folder of your own that reloads as you draw.
+//  layers, Pose Animator characters and Animated Drawings characters:
+//  bundled ones, a folder of your own that reloads as you draw, and
+//  characters made here from a drawing.
 //
 
 import SwiftUI
@@ -19,6 +21,7 @@ struct TrackOSCCostumesApp: App {
                 .tint(.yellow)
         }
         .commands {
+            CommandGroup(replacing: .newItem) { NewCharacterCommand() }
             ReceiverCommands(model: store.model)
             CommandMenu("Costume") {
                 Button("Previous Costume") { store.nextCostume(-1) }
@@ -35,5 +38,23 @@ struct TrackOSCCostumesApp: App {
                 Button(store.recorder.isRecording ? "Stop Recording" : "Record Stage") { store.toggleRecording() }
             }
         }
+
+        // Its own window, so the stage keeps running beside it and a character can be tried on as it is made.
+        Window("New Character from Drawing", id: MakerModel.windowID) {
+            CharacterMakerView(store: store)
+                .frame(minWidth: 860, minHeight: 600)
+                .tint(.yellow)
+        }
+        .defaultSize(width: 1040, height: 720)
+        .restorationBehavior(.disabled)   // an installation should come back up as a stage, not with this open
+    }
+}
+
+/// File > New Character from Drawing… (a view, so it can reach `openWindow`).
+private struct NewCharacterCommand: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button("New Character from Drawing\u{2026}") { openWindow(id: MakerModel.windowID) }
+            .keyboardShortcut("n", modifiers: [.command])
     }
 }

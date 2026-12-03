@@ -7,6 +7,7 @@ import SwiftUI
 
 struct LibraryPanel: View {
     @Bindable var store: CostumesStore
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,12 +17,29 @@ struct LibraryPanel: View {
                 Section("Bundled") {
                     ForEach(store.library.bundled) { entry in row(entry) }
                 }
+                Section("Made here") {
+                    if store.library.made.isEmpty {
+                        Text("Characters you make from drawings appear here.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(store.library.made) { entry in
+                        row(entry).contextMenu {
+                            Button("Edit\u{2026}") { store.maker.open(entry.url); openWindow(id: MakerModel.windowID) }
+                            Button("Reveal in Finder") { store.library.reveal(entry) }
+                            Button("Export a Copy\u{2026}") { store.library.exportCopy(entry) }
+                            Divider()
+                            Button("Move to Trash", role: .destructive) { store.library.moveToTrash(entry) }
+                        }
+                    }
+                    Button { openWindow(id: MakerModel.windowID) } label: { Label("New Character from Drawing\u{2026}", systemImage: "plus") }
+                        .buttonStyle(.borderless)
+                        .help("Turn a drawing on paper, or any picture of a figure, into a character (\u{2318}N)")
+                }
                 Section(store.library.folderURL?.lastPathComponent ?? "Your folder") {
                     if store.library.folderURL == nil {
-                        Text("Choose a folder of SVG costumes below. They reload when you save them.")
+                        Text("Choose a folder of SVG costumes and Animated Drawings character folders below. They reload when you save them.")
                             .font(.caption).foregroundStyle(.secondary)
                     } else if store.library.user.isEmpty {
-                        Text("No .svg files in this folder yet.").font(.caption).foregroundStyle(.secondary)
+                        Text("No .svg files or character folders in this folder yet.").font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(store.library.user) { entry in row(entry) }
                 }
@@ -59,7 +77,7 @@ struct LibraryPanel: View {
 
     private func row(_ entry: CostumeEntry) -> some View {
         HStack {
-            Image(systemName: "tshirt")
+            Image(systemName: entry.symbol)
                 .foregroundStyle(entry.id == store.selectedID ? Color.accentColor : .secondary)
             Text(entry.name)
             Spacer()

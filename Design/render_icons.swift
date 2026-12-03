@@ -368,8 +368,31 @@ func render(_ spec: IconSpec) {
         drawBadge(ctx, rect: full, badge: spec.badge)
     }
     writePNG(ctx.makeImage()!, to: "\(outputDir)/\(spec.filename)")
+    if spec.shape == .macSquircle { renderLayer(spec) }
+}
+
+/// The figure, arcs and badge alone on a transparent, full-bleed canvas:
+/// the one layer of the app's Icon Composer document (`AppIcon.icon`),
+/// whose background gradient is a fill in its `icon.json`. macOS draws
+/// the icon's shape, so nothing here is clipped or shadowed.
+func renderLayer(_ spec: IconSpec) {
+    let ctx = makeContext(size)
+    // The same proportion of the icon as the art takes of the old squircle (764 of 824).
+    let art = CGRect(x: 0, y: 0, width: size, height: size).insetBy(dx: 37, dy: 37)
+    drawArt(ctx, rect: art, mode: spec.mode)
+    drawBadge(ctx, rect: art, badge: spec.badge)
+    writePNG(ctx.makeImage()!, to: "\(outputDir)/\(spec.filename.replacingOccurrences(of: "-1024.png", with: "-layer-1024.png"))")
+}
+
+/// The gradient's colours as Icon Composer writes them, top first.
+func fillStrings(_ spec: IconSpec) -> [String] {
+    [spec.top, spec.bottom].map { colour in
+        let c = colour.usingColorSpace(.sRGB)!
+        return String(format: "srgb:%.5f,%.5f,%.5f,1.00000", c.redComponent, c.greenComponent, c.blueComponent)
+    }
 }
 
 for spec in specs where requested.isEmpty || requested.contains(spec.name) {
     render(spec)
+    if spec.shape == .macSquircle { print("fill \(spec.name) \(fillStrings(spec).joined(separator: " "))") }
 }

@@ -13,7 +13,24 @@ struct ContentView: View {
         return "costumes"
     }()
 
+    @Environment(\.openWindow) private var openWindow
+
     var body: some View {
+        content.task {
+            // For checking the maker from the command line: --maker <picture> opens its window on that picture,
+            // and --maker-save then saves the character it makes, as the Save button would.
+            let args = CommandLine.arguments
+            if let i = args.firstIndex(of: "--maker"), i + 1 < args.count {
+                openWindow(id: MakerModel.windowID)
+                store.maker.importFile(URL(fileURLWithPath: args[i + 1]))
+                guard args.contains("--maker-save") else { return }
+                for _ in 0..<100 where store.maker.isBusy || !store.maker.hasDrawing { try? await Task.sleep(for: .milliseconds(200)) }
+                store.saveMakerCharacter(in: CostumeLibrary.madeFolder)
+            }
+        }
+    }
+
+    private var content: some View {
         ReceiverWindow(model: store.model) {
             CostumeStage(store: store)
         } controls: {

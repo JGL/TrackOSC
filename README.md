@@ -186,6 +186,16 @@ message rates, camera info, and a live log.</em></p>
 <p align="center"><em>Physics: Bobble's plaits and scarf dangle, the hat's bobble springs, snow falls and a ball bounces (right: collision shapes and chain points shown with K).</em></p>
 
 <p align="center">
+  <img src="Images/screenshot-mac-costumes-characters.png" width="90%" alt="The TrackOSC Costumes window with three tracked figures each wearing Doodle, a character made from a drawing: one with both arms straight up, one with arms by its sides, one with arms raised and legs apart; the inspector lists the parts of its mesh and the milliseconds spent bending and drawing it">
+</p>
+<p align="center"><em>Characters from drawings: three people wearing Doodle, an Animated Drawings character bent as one mesh.</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-maker.png" width="70%" alt="The New Character from Drawing window: the drawing with the figure lit up through its mask and sixteen labelled joint handles joined by bones, beside the four steps: the drawing, the mask, the joints and wearing it">
+</p>
+<p align="center"><em>New Character from Drawing: the mask lit up, the sixteen joints as handles, and the four steps.</em></p>
+
+<p align="center">
   <img src="Images/screenshot-mac-costumes3d.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with the test sender's walking 3D figure wearing the mannequin, the blocks and the rigged Blocky model on a floor grid, with the library, the display settings and the rig inspector beside the stage">
 </p>
 <p align="center"><em>TrackOSC 3D Costumes: the mannequin, the blocks and the rigged Blocky model on the same 3D pose.</em></p>
@@ -722,6 +732,36 @@ The bundled **blob** is an original character in this format, written by
 `cd CostumeCore && swift run costume-examples <folder>`; their repository
 has the skeleton template and their own samples.
 
+**Characters from drawings.** A character can also be a drawing: a
+photograph of a figure on paper, cut out and bent as one piece. The app
+opens folders in the layout of Meta's
+[Animated Drawings](https://github.com/facebookresearch/AnimatedDrawings)
+(`texture.png`, the drawing; `mask.png`, white where the character is;
+`char_cfg.yaml`, sixteen joints), so a character made with their tools or
+their web demo works here, and one made here works there. Choose a folder
+that holds such folders (their `examples/characters`, say) and each
+appears in the library beside your SVGs. **New Character from Drawing…**
+(**⌘N**) makes one: open, paste or drop a picture; the app finds the
+figure (the picture's own transparency, the subject lifting that Photos
+uses, or the lines on the paper, with a sensitivity slider), you touch
+the mask up with a brush if it needs it, drag the sixteen joints to
+where they belong (they are guessed first, from Vision's body pose when
+it sees one and from the mask's shape otherwise), press **Try It On** to
+wear it on the stage unsaved, and **Save**. It is kept under **Made
+here** (right-click to edit, reveal, export a copy or move to the Trash)
+or written into your own folder. A drawing keeps its own proportions and
+takes only the directions of your limbs (**Display → Limb lengths** can
+stretch it to yours instead); it is never mirrored, since a drawing has
+one face: whichever of your arms is on its left side of the screen moves
+its left arm, so it works facing the camera, facing away and with Mirror
+on or off. The drawing is a mesh of about a thousand points, each
+following the nearest bones by distance measured inside the drawing, so
+one leg does not drag the other; the GPU draws it. The bundled **Doodle**
+is an original example, written by `cd CostumeCore && swift run
+costume-examples --character <folder>`. What it does not do: the face
+does not move (the head turns as a whole), and there are no dangling
+parts on a drawing.
+
 ### TrackOSC 3D Costumes
 
 The 3D sibling of Costumes, for `/poses3d/arr` (turn on **3D Body** on
@@ -827,7 +867,11 @@ POSEIOSC_TEAM_ID=YOURTEAMID Scripts/release.sh
 Add `--dry-run` to build/notarise without publishing, `--only A,B` to
 release only some schemes, and `--skip-notarize` for a local signing test.
 App icons are rendered from `Design/render_icons.swift` by
-`Scripts/make_appiconsets.sh`.
+`Scripts/make_appicons.sh`, which writes each Mac app's Icon Composer
+document (`<app folder>/AppIcon.icon`: a gradient fill under one
+full-bleed layer). macOS draws the icon's shape itself, so every icon is
+full size; Xcode makes the fallback icon for macOS 15 from the same
+document.
 
 ## Coordinate system
 
@@ -1054,9 +1098,12 @@ CostumeCore/           Swift package: SVG-subset parser (XMLParser, path grammar
                        CSS classes), layer-name grammar, 2D rig (bones, head, face, hands,
                        mirroring, fades), bone skinning (whole limbs that bend), Pose
                        Animator characters, physics (dangling chains, springs, body
-                       colliders, loose props), CoreGraphics renderer, fixture tests
+                       colliders, loose props), Animated Drawings characters (YAML
+                       reader, folders, mesh, in-mask skin weights, Metal rasteriser,
+                       mask and joint guessing), CoreGraphics renderer, fixture tests
 Costumes/              macOS costumes app (library with folder bookmarks and hot reload,
-                       Canvas stage, mp4 recorder, bundled costumes and recipe README)
+                       Canvas stage, mp4 recorder, character maker window, bundled
+                       costumes, a bundled character and recipe README)
 Costume3DCore/         Swift package: Apple's 91-joint motion-capture rig table, T-pose rest,
                        17-joint retargeting, FK solver, parts maths, USDA writer, tests
 Costumes3D/            macOS 3D costumes app (RealityKit stage shared with the Receiver,
