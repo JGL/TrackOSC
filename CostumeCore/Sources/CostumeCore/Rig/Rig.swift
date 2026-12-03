@@ -48,10 +48,12 @@ public struct RigFace: Sendable {
 }
 
 /// Where a layer goes this frame.
-public struct LayerPlacement: Sendable {
+public struct LayerPlacement: @unchecked Sendable {
     public var layerID: Int
     public var transform: CGAffineTransform
     public var opacity: CGFloat
+    /// For bending layers: the art already in stage space (drawn instead of shapes × transform).
+    public var deformed: [DeformedShape]? = nil
     public var isVisible: Bool { opacity > 0.005 }
 }
 
@@ -75,6 +77,8 @@ public struct Rig {
     private var facingAway = false
     private var figureScale: CGFloat = 1
     private var hasFigureScale = false
+    private struct LimbState { var joints: [CGPoint]; var scale: CGFloat; var mirror: CGFloat }
+    private var lastLimbs: [Int: LimbState] = [:]
 
     public init() {}
 
@@ -86,6 +90,7 @@ public struct Rig {
     public mutating func reset() {
         opacities.removeAll()
         lastTransforms.removeAll()
+        lastLimbs.removeAll()
         facingAway = false
         hasFigureScale = false
     }
@@ -129,6 +134,10 @@ public struct Rig {
         var placements: [LayerPlacement] = []
         placements.reserveCapacity(costume.layers.count)
         for layer in costume.layers {
+            if case .limb(let limb, let side) = layer.name.role {
+                placements.append(placeLimb(layer, limb, side, joint: joint, deltaTime: deltaTime))
+                continue
+            }
             var target: (CGPoint, CGPoint)?
             var mode = Mode.uniform
             var horizontal = false
@@ -166,7 +175,7 @@ public struct Rig {
                     target = seg
                     mode = .fixed
                 }
-            case .guide, .pivot:
+            case .guide, .pivot, .limb:
                 continue
             }
 
@@ -205,6 +214,49 @@ public struct Rig {
         opacities[layer.id] = opacity
         if visible { lastTransforms[layer.id] = transform }
         return LayerPlacement(layerID: layer.id, transform: visible ? transform : (lastTransforms[layer.id] ?? transform), opacity: opacity)
+    }
+
+    /// A whole limb: bend the art along the live root → joint → tip chain.
+    /// It shows only while all three joints are seen; otherwise it fades,
+    /// holding its last shape.
+    private mutating func placeLimb(_ layer: CostumeLayer, _ limb: Limb, _ side: Side, joint: (Int) -> CGPoint?, deltaTime: CGFloat) -> LayerPlacement {
+        let flags = layer.name.flags
+        guard let skin = layer.limb else { return place(layer, transform: .identity, visible: false, deltaTime: deltaTime) }
+        let left = side == .left
+        let indices: (Int, Int, Int) = limb == .arm
+            ? (left ? BodyJoint.leftShoulder : BodyJoint.rightShoulder, left ? BodyJoint.leftElbow : BodyJoint.rightElbow, left ? BodyJoint.leftWrist : BodyJoint.rightWrist)
+            : (left ? BodyJoint.leftHip : BodyJoint.rightHip, left ? BodyJoint.leftKnee : BodyJoint.rightKnee, left ? BodyJoint.leftAnkle : BodyJoint.rightAnkle)
+        let hiddenByFacing = (flags.contains(.front) && facingAway) || (flags.contains(.back) && !facingAway)
+        var state: LimbState?
+        if !hiddenByFacing, let a = joint(indices.0), let b = joint(indices.1), let c = joint(indices.2) {
+            var chain = [a, b, c]
+            let (l1, l2) = skin.rest.restLengths
+            let m1 = distance(a, b), m2 = distance(b, c)
+            let scale: CGFloat
+            if flags.contains(.fixed) {
+                // Keep the art's own lengths (at the figure's scale); follow only the directions.
+                func unit(_ p: CGPoint, _ q: CGPoint) -> CGPoint {
+                    let l = distance(p, q)
+                    return l > 1e-6 ? CGPoint(x: (q.x - p.x) / l, y: (q.y - p.y) / l) : CGPoint(x: 0, y: 1)
+                }
+                let d1 = unit(a, b), d2 = unit(b, c)
+                let elbow = CGPoint(x: a.x + d1.x * l1 * figureScale, y: a.y + d1.y * l1 * figureScale)
+                chain = [a, elbow, CGPoint(x: elbow.x + d2.x * l2 * figureScale, y: elbow.y + d2.y * l2 * figureScale)]
+                scale = figureScale
+            } else if flags.contains(.stretch) {
+                scale = figureScale
+            } else {
+                scale = (m1 + m2) / max(1e-3, l1 + l2)
+            }
+            state = LimbState(joints: chain, scale: scale, mirror: facingAway && !flags.contains(.noflip) ? -1 : 1)
+            lastLimbs[layer.id] = state
+        }
+        var placement = place(layer, transform: .identity, visible: state != nil, deltaTime: deltaTime)
+        if placement.isVisible, let s = state ?? lastLimbs[layer.id] {
+            let pose = SkinPose(bones: ChainBinder.bones(skin.rest.liveNodes(s.joints)), scale: s.scale, mirror: s.mirror)
+            placement.deformed = skin.shapes.map { $0.deform(pose, strokeScale: s.scale) }
+        }
+        return placement
     }
 
     // MARK: - Segments

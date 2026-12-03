@@ -22,7 +22,7 @@ struct CostumeStage: View {
                     let text = Text("Attract figure \u{2013} nobody is being tracked").font(.caption).foregroundStyle(.white.opacity(0.6))
                     context.draw(text, at: CGPoint(x: size.width / 2, y: size.height - 18))
                 }
-                if store.costume == nil {
+                if store.puppet == nil {
                     let text = Text(store.loadError ?? "No costume").font(.title3).foregroundStyle(.white.opacity(0.6))
                     context.draw(text, at: CGPoint(x: size.width / 2, y: size.height / 2))
                 }

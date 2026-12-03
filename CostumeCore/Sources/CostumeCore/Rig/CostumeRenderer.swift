@@ -21,8 +21,12 @@ public enum CostumeRenderer {
             context.saveGState()
             context.setAlpha(placement.opacity)
             context.beginTransparencyLayer(auxiliaryInfo: nil)
-            context.concatenate(isScenery ? base : placement.transform)
-            for shape in layer.shapes { draw(shape, in: context) }
+            if let deformed = placement.deformed {
+                for shape in deformed { draw(shape, in: context) }
+            } else {
+                context.concatenate(isScenery ? base : placement.transform)
+                for shape in layer.shapes { draw(shape, in: context) }
+            }
             context.endTransparencyLayer()
             context.restoreGState()
         }
@@ -38,11 +42,51 @@ public enum CostumeRenderer {
         }
     }
 
+    /// Draw a frame's items in order: rigid layers under their transforms, skinned paths as they are.
+    public static func draw(_ items: [DrawItem], in context: CGContext) {
+        for item in items {
+            switch item {
+            case .layer(let shapes, let transform, let opacity):
+                guard opacity > 0.005 else { continue }
+                context.saveGState()
+                context.setAlpha(opacity)
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                context.concatenate(transform)
+                for shape in shapes { draw(shape, in: context) }
+                context.endTransparencyLayer()
+                context.restoreGState()
+            case .paths(let shapes, let opacity):
+                guard opacity > 0.005 else { continue }
+                context.saveGState()
+                context.setAlpha(opacity)
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                for shape in shapes { draw(shape, in: context) }
+                context.endTransparencyLayer()
+                context.restoreGState()
+            }
+        }
+    }
+
     public static func draw(_ shape: SVGShape, in context: CGContext) {
-        let style = shape.style
+        draw(path: shape.path, style: shape.style, in: context)
+    }
+
+    public static func draw(_ shape: DeformedShape, in context: CGContext) {
+        draw(path: shape.path, style: shape.style, in: context)
+    }
+
+    public static func drawScenery(_ shapes: [SVGShape], base: CGAffineTransform, in context: CGContext) {
+        guard !shapes.isEmpty else { return }
+        context.saveGState()
+        context.concatenate(base)
+        for shape in shapes { draw(shape, in: context) }
+        context.restoreGState()
+    }
+
+    static func draw(path: CGPath, style: SVGStyle, in context: CGContext) {
         if let fill = style.fill {
             context.setFillColor(fill.cgColor.copy(alpha: fill.alpha * style.fillOpacity * style.opacity) ?? fill.cgColor)
-            context.addPath(shape.path)
+            context.addPath(path)
             if style.fillRule == .evenOdd { context.fillPath(using: .evenOdd) } else { context.fillPath() }
         }
         if let stroke = style.stroke, style.strokeWidth > 0 {
@@ -50,7 +94,7 @@ public enum CostumeRenderer {
             context.setLineWidth(style.strokeWidth)
             context.setLineCap(style.lineCap)
             context.setLineJoin(style.lineJoin)
-            context.addPath(shape.path)
+            context.addPath(path)
             context.strokePath()
         }
     }

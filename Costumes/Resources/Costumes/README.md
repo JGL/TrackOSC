@@ -17,11 +17,13 @@ where it sits in the drawing, fitted to the stage (scenery).
 | `bone:thigh:left` / `:right` | hip → knee | |
 | `bone:shin:left` / `:right` | knee → ankle | |
 | `bone:foot:left` / `:right` | ankle → a little beyond | usually `.fixed` |
+| `bone:arm:left` / `:right` | shoulder → elbow → wrist, **bending** | one piece for the whole arm; see "Limbs that bend" |
+| `bone:leg:left` / `:right` | hip → knee → ankle, **bending** | one piece for the whole leg |
 | `head` | left ear → right ear | horizontal art; eyes or the nose when ears are hidden |
 | `face:leftEye`, `face:rightEye`, `face:leftBrow`, `face:rightBrow`, `face:nose`, `face:mouth`, `face:jaw`, `face:face` | the Face Landmarks cluster | without landmarks they ride on the head; the mouth opens with the lips |
 | `hand:palm`, `hand:thumb`, `hand:index`, `hand:middle`, `hand:ring`, `hand:pinky` | the Hands detector's joints | add `:1`, `:2` or `:3` for one phalanx and `:left`/`:right` for a side; without hand data they sit at the body's wrist |
 | `guide:torso`, `guide:shoulders` | measured, never drawn | a two-point line: how big the figure is in your drawing |
-| `pivot` | inside any layer | a two-point line: the layer's own axis (start → end) |
+| `pivot` | inside any layer | a two-point line: the layer's own axis (start → end); three points in a bending limb (root, joint, tip) |
 
 Flags after a dot: `.stretch` (lengthen along the bone, keep the width),
 `.fixed` (never scale with the bone, only with the figure), `.noflip`
@@ -32,6 +34,41 @@ hyphens and underscores are ignored, so `Bone: Upper Arm: Left` works.
 The person's **left** is on the picture's **right**: draw the figure as
 if it were facing you. When the tracked person turns their back, every
 layer without `.noflip` is mirrored.
+
+## Limbs that bend
+
+Draw a whole arm or leg as one layer and name it `bone:arm:left`,
+`bone:arm:right`, `bone:leg:left` or `bone:leg:right`. The art bends at
+the elbow or knee rather than being cut in two. Inside the layer, draw a
+`pivot` line with three points: the shoulder (or hip), the elbow (or
+knee), the wrist (or ankle). Without a pivot the joint is taken to be the
+middle of the layer, top to bottom.
+
+Everything in the layer bends: stripes, seams, cuffs. Anything drawn
+beyond the last pivot point (a hand, a shoe) rides on the end and keeps
+its shape. You do not need to add points along the limb; the app adds
+them where the bend needs them. By default the limb's width follows its
+length; `.stretch` keeps the width at the figure's scale, and `.fixed`
+keeps the art's own length too. `noodle.svg` is an example to copy from.
+
+A costume can mix both: a rigid `bone:upperArm:left` and
+`bone:forearm:left` pair on one side and a bending `bone:arm:right` on
+the other, if you like.
+
+## Pose Animator characters
+
+The app also opens characters made for Google's Pose Animator
+(github.com/yemount/pose-animator) as they are. Such a file has a group
+named `skeleton` holding small circles named after joints (`leftShoulder`,
+`rightElbow`, `leftEye0`, `jawMid` and so on) and a group named
+`illustration` holding the drawing as paths. Move the skeleton's circles
+to fit your drawing, never rename or delete them, and the whole drawing
+bends with the body and the face. `blob.svg` is an example in that
+format; Pose Animator's own repository has the skeleton template to start
+from and several sample characters.
+
+Layer names from the table above mean nothing in a Pose Animator file,
+and the other way round: a file is one kind or the other.
 
 ## Exporting
 

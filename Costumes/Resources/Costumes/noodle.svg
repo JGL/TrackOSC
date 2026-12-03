@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TrackOSC Costumes – Noodle: whole limbs that bend.
+
+  bone:arm:left / bone:arm:right run shoulder → elbow → wrist as ONE piece;
+  bone:leg:left / bone:leg:right run hip → knee → ankle. Each has a
+  three-point pivot line (root, joint, tip) that says where the joint is in
+  the drawing. Everything in the layer bends with the limb: the stripes
+  curve round the elbow, and the hand and shoe (drawn past the tip) ride on
+  the end without stretching. The rest is ordinary rigid layers.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 400 800" width="400" height="800">
+  <g inkscape:label="guide:torso" data-name="guide:torso" style="display:none">
+    <line x1="200" y1="225" x2="200" y2="430" stroke="#f0f"/>
+  </g>
+  <g inkscape:label="bone:leg:right" data-name="bone:leg:right">
+    <path d="M145 430 Q145 403 172 403 Q199 403 199 430 L193 765 Q193 786 172 786 Q151 786 151 765 Z" fill="#2a9d8f"/>
+    <path d="M145.4 454 L198.6 454 L198.3 470 L145.7 470 Z" fill="#e9c46a"/>
+    <path d="M146.2 498 L197.8 498 L197.5 514 L146.5 514 Z" fill="#e9c46a"/>
+    <path d="M147.0 542 L197.0 542 L196.7 558 L147.3 558 Z" fill="#e9c46a"/>
+    <path d="M147.8 586 L196.2 586 L195.9 602 L148.1 602 Z" fill="#e9c46a"/>
+    <path d="M148.6 630 L195.4 630 L195.1 646 L148.9 646 Z" fill="#e9c46a"/>
+    <path d="M149.4 674 L194.6 674 L194.3 690 L149.7 690 Z" fill="#e9c46a"/>
+    <path d="M150.2 718 L193.8 718 L193.6 734 L150.4 734 Z" fill="#e9c46a"/>
+    <path d="M145 773 h54 a14 14 0 0 1 14 14 v14 h-82 v-14 a14 14 0 0 1 14 -14 z" fill="#264653"/>
+    <polyline inkscape:label="pivot" data-name="pivot" points="172,430 172,598 172,765" fill="none" stroke="none"/>
+  </g>
+  <g inkscape:label="bone:leg:left" data-name="bone:leg:left">
+    <path d="M201 430 Q201 403 228 403 Q255 403 255 430 L249 765 Q249 786 228 786 Q207 786 207 765 Z" fill="#2a9d8f"/>
+    <path d="M201.4 454 L254.6 454 L254.3 470 L201.7 470 Z" fill="#e9c46a"/>
+    <path d="M202.2 498 L253.8 498 L253.5 514 L202.5 514 Z" fill="#e9c46a"/>
+    <path d="M203.0 542 L253.0 542 L252.7 558 L203.3 558 Z" fill="#e9c46a"/>
+    <path d="M203.8 586 L252.2 586 L251.9 602 L204.1 602 Z" fill="#e9c46a"/>
+    <path d="M204.6 630 L251.4 630 L251.1 646 L204.9 646 Z" fill="#e9c46a"/>
+    <path d="M205.4 674 L250.6 674 L250.3 690 L205.7 690 Z" fill="#e9c46a"/>
+    <path d="M206.2 718 L249.8 718 L249.6 734 L206.4 734 Z" fill="#e9c46a"/>
+    <path d="M201 773 h54 a14 14 0 0 1 14 14 v14 h-82 v-14 a14 14 0 0 1 14 -14 z" fill="#264653"/>
+    <polyline inkscape:label="pivot" data-name="pivot" points="228,430 228,598 228,765" fill="none" stroke="none"/>
+  </g>
+  <g inkscape:label="bone:arm:right" data-name="bone:arm:right">
+    <path d="M83 232 Q83 211 104 211 Q125 211 125 232 L120 468 Q120 484 104 484 Q88 484 88 468 Z" fill="#e76f51"/>
+    <path d="M83.5 256 L124.5 256 L124.2 272 L83.8 272 Z" fill="#f4a261"/>
+    <path d="M84.4 300 L123.6 300 L123.2 316 L84.8 316 Z" fill="#f4a261"/>
+    <path d="M85.4 344 L122.6 344 L122.3 360 L85.7 360 Z" fill="#f4a261"/>
+    <path d="M86.3 388 L121.7 388 L121.4 404 L86.6 404 Z" fill="#f4a261"/>
+    <path d="M87.2 432 L120.8 432 L120.4 448 L87.6 448 Z" fill="#f4a261"/>
+    <circle cx="104" cy="494" r="23" fill="#ffd7ba"/>
+    <polyline inkscape:label="pivot" data-name="pivot" points="104,232 104,350 104,468" fill="none" stroke="none"/>
+  </g>
+  <g inkscape:label="bone:arm:left" data-name="bone:arm:left">
+    <path d="M275 232 Q275 211 296 211 Q317 211 317 232 L312 468 Q312 484 296 484 Q280 484 280 468 Z" fill="#e76f51"/>
+    <path d="M275.5 256 L316.5 256 L316.2 272 L275.8 272 Z" fill="#f4a261"/>
+    <path d="M276.4 300 L315.6 300 L315.2 316 L276.8 316 Z" fill="#f4a261"/>
+    <path d="M277.4 344 L314.6 344 L314.3 360 L277.7 360 Z" fill="#f4a261"/>
+    <path d="M278.3 388 L313.7 388 L313.4 404 L278.6 404 Z" fill="#f4a261"/>
+    <path d="M279.2 432 L312.8 432 L312.4 448 L279.6 448 Z" fill="#f4a261"/>
+    <circle cx="296" cy="494" r="23" fill="#ffd7ba"/>
+    <polyline inkscape:label="pivot" data-name="pivot" points="296,232 296,350 296,468" fill="none" stroke="none"/>
+  </g>
+  <g inkscape:label="bone:torso" data-name="bone:torso">
+    <path d="M128 240 q0 -26 26 -26 h92 q26 0 26 26 v150 q0 54 -54 54 h-36 q-54 0 -54 -54 z" fill="#e76f51"/>
+    <path d="M128 280 h144 v22 h-144 z M128 330 h144 v22 h-144 z M130 380 h140 v22 h-140 z" fill="#f4a261"/>
+  </g>
+  <g inkscape:label="bone:neck" data-name="bone:neck">
+    <rect x="186" y="160" width="28" height="70" rx="12" fill="#ffd7ba"/>
+  </g>
+  <g inkscape:label="head" data-name="head">
+    <ellipse cx="200" cy="108" rx="72" ry="76" fill="#ffd7ba"/>
+    <path d="M128 100 q6 -78 72 -78 q66 0 72 78 q-22 -40 -72 -40 q-50 0 -72 40 z" fill="#264653"/>
+    <circle cx="150" cy="128" r="10" fill="#ffb4a2" fill-opacity="0.7"/>
+    <circle cx="250" cy="128" r="10" fill="#ffb4a2" fill-opacity="0.7"/>
+  </g>
+  <g inkscape:label="face:leftBrow" data-name="face:leftBrow">
+    <path d="M208 84 q17 -9 34 0" stroke="#264653" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g inkscape:label="face:rightBrow" data-name="face:rightBrow">
+    <path d="M158 84 q17 -9 34 0" stroke="#264653" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g inkscape:label="face:leftEye" data-name="face:leftEye">
+    <ellipse cx="225" cy="102" rx="13" ry="9" fill="#fff" stroke="#264653" stroke-width="2"/>
+    <circle cx="225" cy="103" r="5" fill="#264653"/>
+  </g>
+  <g inkscape:label="face:rightEye" data-name="face:rightEye">
+    <ellipse cx="175" cy="102" rx="13" ry="9" fill="#fff" stroke="#264653" stroke-width="2"/>
+    <circle cx="175" cy="103" r="5" fill="#264653"/>
+  </g>
+  <g inkscape:label="face:nose" data-name="face:nose">
+    <path d="M200 110 q-18 14 -12 19 q12 5 24 0 q6 -5 -12 -19 z" fill="#f4a261"/>
+  </g>
+  <g inkscape:label="face:mouth" data-name="face:mouth">
+    <ellipse cx="200" cy="148" rx="20" ry="7" fill="#9d0208"/>
+  </g>
+</svg>

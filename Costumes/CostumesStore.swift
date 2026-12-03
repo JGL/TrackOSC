@@ -32,13 +32,15 @@ enum StageFit: String, CaseIterable, Identifiable {
 
 /// Everything needed to draw one frame, computed on the main actor and drawn anywhere.
 struct StageFrame: @unchecked Sendable {
+    /// One person's draw items, back to front.
     struct Wearer {
-        var costume: Costume
-        var placements: [LayerPlacement]
+        var items: [DrawItem]
     }
     var wearers: [Wearer] = []
-    /// Costumes whose scenery to draw (once each), with the base transform.
-    var scenery: [(Costume, CGAffineTransform)] = []
+    /// Scenery to draw (once per puppet in use), with the transform that fits its document to the stage.
+    var scenery: [([SVGShape], CGAffineTransform)] = []
+    /// Debug overlay: points a character's rig derived (face points), coloured by side.
+    var debugPoints: [DebugPoint] = []
     var size = CGSize(width: 1280, height: 720)
     var frameRect = CGRect.zero
     var isAttract = false
@@ -62,7 +64,7 @@ final class CostumesStore {
     var showSkeleton: Bool { didSet { UserDefaults.standard.set(showSkeleton, forKey: "showSkeleton") } }
 
     private(set) var selectedID: String?
-    private(set) var costume: Costume?
+    private(set) var puppet: Puppet?
     private(set) var loadError: String?
     private(set) var frame = StageFrame()
     private(set) var scene = TrackingScene.empty
@@ -72,9 +74,9 @@ final class CostumesStore {
     var viewSize = CGSize(width: 1280, height: 720)
     var backingScale: CGFloat = 2
 
-    private var rigs: [Int: Rig] = [:]
+    private var rigs: [Int: PuppetRig] = [:]
     private var assignments: [Int: String] = [:]
-    private var loaded: [String: Costume] = [:]
+    private var loaded: [String: Puppet] = [:]
     private var cycleIndex = 0
     private var keyMonitor: Any?
     private var tickTask: Task<Void, Never>?
@@ -127,35 +129,35 @@ final class CostumesStore {
     func reload() {
         loaded.removeAll()
         rigs.removeAll()
-        guard let entry = selectedEntry else { costume = nil; return }
+        guard let entry = selectedEntry else { puppet = nil; return }
         if let c = library.load(entry) {
-            costume = c
+            puppet = c
             loaded[entry.id] = c
             loadError = nil
         } else {
-            costume = nil
+            puppet = nil
             loadError = library.loadError(entry) ?? "Could not read the costume."
         }
     }
 
-    private func costume(for entry: CostumeEntry) -> Costume? {
+    private func puppet(for entry: CostumeEntry) -> Puppet? {
         if let c = loaded[entry.id] { return c }
         guard let c = library.load(entry) else { return nil }
         loaded[entry.id] = c
         return c
     }
 
-    private func costume(forPerson id: Int) -> Costume? {
+    private func puppet(forPerson id: Int) -> Puppet? {
         switch assignment {
         case .same:
-            return costume
+            return puppet
         case .cycle:
-            if let assigned = assignments[id], let entry = library.entries.first(where: { $0.id == assigned }) { return costume(for: entry) }
+            if let assigned = assignments[id], let entry = library.entries.first(where: { $0.id == assigned }) { return puppet(for: entry) }
             guard !library.entries.isEmpty else { return nil }
             let entry = library.entries[cycleIndex % library.entries.count]
             cycleIndex += 1
             assignments[id] = entry.id
-            return costume(for: entry)
+            return puppet(for: entry)
         }
     }
 
@@ -201,20 +203,25 @@ final class CostumesStore {
         var sceneryDone: Set<String> = []
         let dt = CGFloat(scene.deltaTime)
 
+        let firstPersonID = scene.persons.map(\.id).min()
         func wear(id: Int, input: RigInput) {
-            guard let c = costume(forPerson: id) else { return }
-            var rig = rigs[id] ?? Rig()
+            guard let worn = puppet(forPerson: id) else { return }
+            var rig = rigs[id] ?? PuppetRig()
             rig.mirrored = mirror
             rig.fadeSeconds = CGFloat(fadeSeconds)
-            let placements = rig.solve(costume: c, input: input, deltaTime: dt)
+            let solved = rig.solve(worn, input: input, deltaTime: dt)
             rigs[id] = rig
             seenIDs.insert(id)
-            if id == scene.persons.sorted(by: { $0.id < $1.id }).first?.id { isFacingAway = rig.isFacingAway }
-            for p in placements where p.isVisible { live.insert(p.layerID) }
-            next.wearers.append(StageFrame.Wearer(costume: c, placements: placements))
-            if !sceneryDone.contains(c.name) {
-                sceneryDone.insert(c.name)
-                next.scenery.append((c, CostumeRenderer.fit(viewBox: c.document.viewBox, into: CGRect(origin: .zero, size: size))))
+            if id == firstPersonID || firstPersonID == nil {
+                isFacingAway = solved.isFlipped
+                live = solved.liveParts
+            }
+            next.wearers.append(StageFrame.Wearer(items: solved.items))
+            if showSkeleton { next.debugPoints += solved.debugPoints }
+            if !sceneryDone.contains(worn.name) {
+                sceneryDone.insert(worn.name)
+                let shapes = worn.sceneryShapes
+                if !shapes.isEmpty { next.scenery.append((shapes, CostumeRenderer.fit(viewBox: worn.viewBox, into: CGRect(origin: .zero, size: size)))) }
             }
         }
 
@@ -251,8 +258,8 @@ final class CostumesStore {
             }
         }
         // Costumes with only scenery still show it.
-        if next.scenery.isEmpty, let costume, costume.layers.contains(where: { $0.name.role == .scenery }) {
-            next.scenery.append((costume, CostumeRenderer.fit(viewBox: costume.document.viewBox, into: CGRect(origin: .zero, size: size))))
+        if next.scenery.isEmpty, let puppet, !puppet.sceneryShapes.isEmpty {
+            next.scenery.append((puppet.sceneryShapes, CostumeRenderer.fit(viewBox: puppet.viewBox, into: CGRect(origin: .zero, size: size))))
         }
         for id in rigs.keys where !seenIDs.contains(id) { rigs[id] = nil; assignments[id] = nil }
         if !persons.isEmpty { liveLayers = live } else if scene.hands.isEmpty && scene.faces.isEmpty { liveLayers = [] } else { liveLayers = live }
@@ -273,11 +280,11 @@ final class CostumesStore {
 
     /// Draw a frame into a y-down CoreGraphics context (the Canvas's, or the recorder's flipped one).
     nonisolated static func draw(_ frame: StageFrame, in context: CGContext) {
-        for (costume, base) in frame.scenery {
-            CostumeRenderer.drawScenery(costume: costume, base: base, in: context)
+        for (shapes, base) in frame.scenery {
+            CostumeRenderer.drawScenery(shapes, base: base, in: context)
         }
         for wearer in frame.wearers {
-            CostumeRenderer.draw(costume: wearer.costume, placements: wearer.placements, base: .identity, includeScenery: false, in: context)
+            CostumeRenderer.draw(wearer.items, in: context)
         }
         if !frame.skeleton.isEmpty {
             context.saveGState()
@@ -288,6 +295,21 @@ final class CostumesStore {
             }
             context.strokePath()
             context.restoreGState()
+        }
+        // Derived face points: the subject's left in red, right in blue, the first point of each feature ringed.
+        for point in frame.debugPoints {
+            let colour: CGColor = switch point.kind {
+            case .left: CGColor(srgbRed: 1, green: 0.25, blue: 0.25, alpha: 0.95)
+            case .right: CGColor(srgbRed: 0.3, green: 0.55, blue: 1, alpha: 0.95)
+            case .centre: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.95)
+            }
+            context.setFillColor(colour)
+            context.fillEllipse(in: CGRect(x: point.position.x - 1.25, y: point.position.y - 1.25, width: 2.5, height: 2.5))
+            if point.isFirst {
+                context.setStrokeColor(colour)
+                context.setLineWidth(0.75)
+                context.strokeEllipse(in: CGRect(x: point.position.x - 3.5, y: point.position.y - 3.5, width: 7, height: 7))
+            }
         }
     }
 

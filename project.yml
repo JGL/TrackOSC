@@ -42,8 +42,8 @@ settings:
     STRING_CATALOG_GENERATE_SYMBOLS: YES
     # Shared by both apps. Bump CURRENT_PROJECT_VERSION for every TestFlight
     # upload; MARKETING_VERSION is the user-facing version and release tag.
-    MARKETING_VERSION: "1.9.0"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "1.10.0"
+    CURRENT_PROJECT_VERSION: "15"
 
 targetTemplates:
   # Every receiver-type macOS app (Recorder, Speaker, Router, …) is one of

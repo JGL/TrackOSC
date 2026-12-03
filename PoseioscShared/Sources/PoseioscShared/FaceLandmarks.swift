@@ -69,6 +69,56 @@ public enum FaceLandmarks {
     }
 #endif
 
+    /// A plausible face in this layout, for synthetic senders and tests:
+    /// 76 points in units of the interocular distance, origin at the midpoint
+    /// of the pupils, y down, x towards the subject's left (the right of an
+    /// unmirrored picture of someone facing the camera). `eyeOpen` 0…1
+    /// blinks, `browRaise` 0…1 lifts the brows, `mouthOpen` is the inner-lip
+    /// gap in interocular units (what `mouthOpenness` reports back).
+    public static func canonical(eyeOpen: Float = 1, browRaise: Float = 0, mouthOpen: Float = 0.1) -> [(x: Float, y: Float)] {
+        var p: [(x: Float, y: Float)] = []
+        func eye(_ cx: Float, _ outer: Float) {
+            let hw: Float = 0.22, hh: Float = 0.09 * max(0.05, eyeOpen)
+            p += [(cx + outer * hw, 0), (cx + outer * hw * 0.45, -hh), (cx - outer * hw * 0.45, -hh),
+                  (cx - outer * hw, 0), (cx - outer * hw * 0.45, hh), (cx + outer * hw * 0.45, hh)]
+            p.append((cx, 0))   // pupil
+        }
+        eye(0.5, 1)
+        eye(-0.5, -1)
+        func brow(_ cx: Float, _ outer: Float) {
+            for i in 0..<6 {
+                let f = Float(i) / 5
+                p.append((cx + outer * (0.32 - 0.64 * f), -0.30 - sinf(f * .pi) * 0.07 - browRaise * 0.12))
+            }
+        }
+        brow(0.5, 1)
+        brow(-0.5, -1)
+        // Outer lips: left corner, six points over the top, right corner, six back along the bottom.
+        let my: Float = 1.05, mw: Float = 0.42
+        p.append((mw, my))
+        for i in 1...6 {
+            let f = Float(i) / 7
+            p.append((mw * (1 - 2 * f), my - (0.12 + mouthOpen * 0.15) * sinf(f * .pi)))
+        }
+        p.append((-mw, my))
+        for i in 1...6 {
+            let f = Float(i) / 7
+            p.append((-mw * (1 - 2 * f), my + (0.16 + mouthOpen * 0.85) * sinf(f * .pi)))
+        }
+        // Inner lips: corner, top centre (41), corner, lower, bottom centre (44), lower.
+        p += [(mw * 0.7, my), (0, my - mouthOpen * 0.1), (-mw * 0.7, my),
+              (-mw * 0.35, my + mouthOpen * 0.75), (0, my + mouthOpen * 0.9), (mw * 0.35, my + mouthOpen * 0.75)]
+        // Nose outline (8) and crest (5).
+        p += [(0.10, 0.15), (0.16, 0.50), (0.26, 0.62), (0.12, 0.72), (-0.12, 0.72), (-0.26, 0.62), (-0.16, 0.50), (-0.10, 0.15)]
+        p += [(0, 0.05), (0, 0.20), (0, 0.35), (0, 0.50), (0, 0.62)]
+        // Jaw: the subject's left ear, round the chin, to the right ear.
+        for i in 0..<17 {
+            let a = Float(i) / 16 * .pi
+            p.append((cosf(a) * 1.05, 0.10 + sinf(a) * (1.45 + mouthOpen * 0.3)))
+        }
+        return p
+    }
+
     /// Inner-lip points used for mouth openness: top centre and bottom centre.
     public static let innerLipTop = 41
     public static let innerLipBottom = 44

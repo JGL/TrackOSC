@@ -17,7 +17,11 @@ public struct CostumeLayer: @unchecked Sendable, Identifiable {
     public var boundingBox: CGRect
     /// Explicit axis from a `pivot` child (start, end), in document space.
     public var pivot: (CGPoint, CGPoint)?
+    /// Every point of the `pivot` line (limbs use three: root, joint, tip).
+    public var pivotPoints: [CGPoint] = []
     public var label: String
+    /// For whole-limb layers: the art bound to its bending chain.
+    public var limb: LimbSkin?
 
     /// The art axis: the pivot, else the box's vertical (top→bottom) or horizontal (left→right) midline.
     public func axis(horizontal: Bool) -> (CGPoint, CGPoint) {
@@ -45,7 +49,7 @@ public struct Costume: @unchecked Sendable {
         var warnings = document.warnings
         var nextID = 0
 
-        func endpoints(of node: SVGNode) -> (CGPoint, CGPoint)? {
+        func polyline(of node: SVGNode) -> [CGPoint]? {
             guard let path = node.allShapes.first?.path else { return nil }
             var points: [CGPoint] = []
             path.applyWithBlock { element in
@@ -57,7 +61,10 @@ public struct Costume: @unchecked Sendable {
                 }
             }
             guard points.count >= 2 else { return nil }
-            return (points[0], points[points.count - 1])
+            return points
+        }
+        func endpoints(of node: SVGNode) -> (CGPoint, CGPoint)? {
+            polyline(of: node).map { ($0[0], $0[$0.count - 1]) }
         }
 
         func visit(_ node: SVGNode) {
@@ -76,11 +83,15 @@ public struct Costume: @unchecked Sendable {
                     if node.isHidden { return }
                     // Shapes of this layer, excluding pivot children; pivot from a child named pivot.
                     var pivot: (CGPoint, CGPoint)?
+                    var pivotPoints: [CGPoint] = []
                     var shapes: [SVGShape] = []
                     func collect(_ n: SVGNode, opacity: CGFloat) {
                         if n.isHidden { return }
                         if let l = n.label, let child = LayerName.parse(l), child.role == .pivot {
-                            if let e = endpoints(of: n) { pivot = e } else { warnings.append("pivot in \u{201C}\(label)\u{201D} needs a two-point line.") }
+                            if let line = polyline(of: n) {
+                                pivot = (line[0], line[line.count - 1])
+                                pivotPoints = line
+                            } else { warnings.append("pivot in \u{201C}\(label)\u{201D} needs a two-point line.") }
                             return
                         }
                         if let shape = n.shape {
@@ -93,7 +104,13 @@ public struct Costume: @unchecked Sendable {
                     collect(node, opacity: 1)
                     let box = shapes.reduce(CGRect.null) { $0.union($1.path.boundingBoxOfPath) }
                     if shapes.isEmpty { warnings.append("\u{201C}\(label)\u{201D} has no drawable shapes.") ; return }
-                    layers.append(CostumeLayer(id: nextID, name: name, shapes: shapes, boundingBox: box, pivot: pivot, label: label))
+                    var layer = CostumeLayer(id: nextID, name: name, shapes: shapes, boundingBox: box, pivot: pivot, pivotPoints: pivotPoints, label: label)
+                    if case .limb(_, let side) = name.role {
+                        let (skin, notes) = LimbSkin.build(shapes: shapes, boundingBox: box, pivotPoints: pivotPoints, side: side, label: label)
+                        layer.limb = skin
+                        warnings.append(contentsOf: notes)
+                    }
+                    layers.append(layer)
                     nextID += 1
                     return
                 }
@@ -126,6 +143,8 @@ public struct Costume: @unchecked Sendable {
     /// What the costume can do, for the library and the inspector.
     public var summary: String {
         var parts: [String] = []
+        let limbs = layers.filter { if case .limb = $0.name.role { return true } else { return false } }.count
+        if limbs > 0 { parts.append("\(limbs) bending \(limbs == 1 ? "limb" : "limbs")") }
         let bones = layers.filter { if case .bone = $0.name.role { return true } else { return false } }.count
         if bones > 0 { parts.append("\(bones) body \(bones == 1 ? "part" : "parts")") }
         if layers.contains(where: { $0.name.role == .head }) { parts.append("head") }
@@ -136,5 +155,68 @@ public struct Costume: @unchecked Sendable {
         let scenery = layers.filter { $0.name.role == .scenery }.count
         if scenery > 0 { parts.append("\(scenery) scenery") }
         return parts.isEmpty ? "no rig layers" : parts.joined(separator: ", ")
+    }
+}
+
+/// A whole-limb layer's art, subdivided where it bends and bound to the limb's chain.
+public struct LimbSkin: @unchecked Sendable {
+    public var rest: LimbRest
+    public var shapes: [SkinnedShape]
+
+    /// Rest joints come from a three-point `pivot` (root, joint, tip), a
+    /// two-point one (joint in the middle) or, failing that, the box's
+    /// midline: top to bottom, or for a limb drawn sideways from the
+    /// body outwards (the subject's left is on the picture's right).
+    static func build(shapes: [SVGShape], boundingBox box: CGRect, pivotPoints: [CGPoint], side: Side, label: String) -> (LimbSkin, [String]) {
+        var notes: [String] = []
+        var joints: [CGPoint]
+        func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        switch pivotPoints.count {
+        case 3:
+            joints = pivotPoints
+        case 2:
+            joints = [pivotPoints[0], mid(pivotPoints[0], pivotPoints[1]), pivotPoints[1]]
+        case let n where n > 3:
+            // First, the vertex nearest half way along, last.
+            var lengths: [CGFloat] = [0]
+            for i in 1..<n { lengths.append(lengths[i - 1] + hypot(pivotPoints[i].x - pivotPoints[i - 1].x, pivotPoints[i].y - pivotPoints[i - 1].y)) }
+            let half = lengths[n - 1] / 2
+            let middle = (1..<(n - 1)).min { abs(lengths[$0] - half) < abs(lengths[$1] - half) } ?? 1
+            joints = [pivotPoints[0], pivotPoints[middle], pivotPoints[n - 1]]
+            notes.append("pivot in \u{201C}\(label)\u{201D} has \(n) points; a limb uses three (root, joint, tip).")
+        default:
+            if box.width > box.height * 1.2 {
+                let rootAtMinX = side == .left
+                let a = CGPoint(x: rootAtMinX ? box.minX : box.maxX, y: box.midY)
+                let b = CGPoint(x: rootAtMinX ? box.maxX : box.minX, y: box.midY)
+                joints = [a, mid(a, b), b]
+                notes.append("\u{201C}\(label)\u{201D} is drawn sideways with no pivot; its joints were guessed. Add a three-point pivot line (root, joint, tip).")
+            } else {
+                let a = CGPoint(x: box.midX, y: box.minY), b = CGPoint(x: box.midX, y: box.maxY)
+                joints = [a, mid(a, b), b]
+            }
+        }
+        let spine = [BoneSegment(joints[0], joints[1]), BoneSegment(joints[1], joints[2])]
+        let flats = shapes.map { FlatPath($0.path) }
+        var halfWidth: CGFloat = 0
+        for flat in flats {
+            for index in flat.anchors {
+                let p = flat.points[index]
+                halfWidth = max(halfWidth, min(spine[0].distance(to: p), spine[1].distance(to: p)))
+            }
+        }
+        let rest = LimbRest(joints: joints, halfWidth: halfWidth)
+        let minChord = max(1.5, rest.radius / 4)
+        var skinned: [SkinnedShape] = []
+        var pointCount = 0
+        for (shape, flat) in zip(shapes, flats) {
+            let bound = ChainBinder.bind(flat, nodes: rest.nodes, maxBlend: rest.radius, minChord: minChord)
+            pointCount += bound.flat.points.count
+            skinned.append(SkinnedShape(flat: bound.flat, style: shape.style, binding: bound.binding))
+        }
+        if pointCount > 6000 {
+            notes.append("\u{201C}\(label)\u{201D} is very detailed (\(pointCount) points after subdividing); it may be slow to bend.")
+        }
+        return (LimbSkin(rest: rest, shapes: skinned), notes)
     }
 }
