@@ -882,6 +882,89 @@ Costumes". Built on `feature/v1.8` after v1.8.0.
   scheme builds.
 - Versions to 1.9.0 (build 14); no sender change, so no App Store upload.
 
+## v1.10 – Bending and Pose Animator characters (2026-12-03)
+
+Joel: "I'm interested in being able to use existing 2D body tracking
+costume or avatar formats" and "I'm really keen to add bending to the
+artwork – for the existing homemade 2D format", plus physics. Planned
+together in four stages (this is stage 1; physics, Meta's Animated
+Drawings and a VTube Studio output in Router follow).
+
+- **Formats surveyed.** Pose Animator SVG (Apache-2.0; same file type,
+  same twelve body joints: chosen), Meta Animated Drawings (MIT; chosen
+  for stage 3), a VTube Studio bridge (chosen for stage 4, in Router).
+  Rejected: loading Live2D models (the Cubism SDK treats apps that load
+  arbitrary models as "expandable applications" needing approval and a
+  revenue share, and its Core may not sit in an open repository), Spine
+  (every user needs an editor licence), DragonBones, Inochi2D and Rive
+  (arbitrary rigs or a large renderer for little fit).
+- **One skinning core** (`CostumeCore/Skinning/`). A point is bound to a
+  few bones and stores, per bone, where along the bone it sits, how far
+  past the end and how far to the side; each frame it is rebuilt from the
+  live bones (`SkinBinding.evaluate`). That is Pose Animator's scheme, so
+  the same code serves its characters, whole limbs and (later) dangling
+  chains and raster meshes. `FlatPath` opens a CGPath into verbs and
+  points and puts it back.
+- **Whole-limb layers.** `bone:arm:left` / `bone:leg:right` are a new
+  role. Decisions: weights are *chain* weights (home bone, blending into
+  a neighbour only near a joint), because Pose Animator's 1/d² gives a
+  mid-upper-arm point about 10 % forearm and shears the whole limb; the
+  joint is rounded with four helper bones on a quadratic curve, blend
+  radius 1.5 half-widths (0.9 pinched the inside of a right angle to 82 %
+  width; 1.5 holds 90 % or better); paths are subdivided only where they
+  cross a blend zone (a rectangle limb gains a few dozen points); the
+  chain's outer ends are clamped so hands and shoes drawn past the tip do
+  not stretch. `arm` and `leg` were undocumented aliases of `upperArm`
+  and `thigh`; they now mean the whole limb.
+- **Pose Animator import.** Detected by a `skeleton*` group naming the
+  twelve body joints plus an `illustration*` group. Bone table and
+  binding follow their `skeleton.js` and `illustration.js` (anchors and
+  both handles bound separately, handles sharing the anchor's weights
+  when in line, candidates = the nearest bone group, secondary bones for
+  keyed sub-groups). Departures, all documented in the source: sub-groups
+  without keypoints are drawn (theirs drops them), weights under 0.2 %
+  are pruned, strokes scale with the figure. Their face points come from
+  MediaPipe's 468-point mesh; ours are derived from Vision's 76 by
+  geometric rules in a pupil-and-lips frame (`VisionFaceMap`), so point
+  order inside a region does not matter, and which Vision eye is the
+  subject's left is settled each frame against the body's ears or
+  shoulders. The five forehead points have no Vision source and are
+  extrapolated from the rest pose. A chirality sign flips the normal
+  offsets when the live skeleton is the mirror image of the drawn one
+  (Mirror on, or the wearer's back), which Pose Animator handled by
+  flipping its video; without it the torso turns inside out.
+- **Puppet wrapper.** `Puppet` (layered costume or character),
+  `PuppetRig` and `DrawItem` sit over the existing `Rig`, whose
+  `solve` is unchanged, so the old tests hold by construction and a test
+  checks the two draw paths paint identical bitmaps. `CostumesStore.draw`
+  is still a nonisolated function over Sendable items, so the recorder is
+  untouched.
+- **Test sender.** The figure now faces the camera (its left shoulder
+  used to be on the picture's left, which every rig read as "facing
+  away"), carries a face in the real 76-point layout on its head
+  (`FaceLandmarks.canonical`, previously a ring of points beside the
+  body) and a hand on its wrist, and gains `--lively`, `--back` and
+  `--people N`. The wire format is unchanged.
+- **Bundled.** `noodle.svg` (bending limbs with stripes) and `blob.svg`,
+  an original character in Pose Animator's format written by `swift run
+  costume-examples`, since their sample art carries no licence statement
+  of its own.
+- Verified: 39 CostumeCore tests (24 new: path round trip and
+  subdivision, chain and proximity weights, limbs reproducing the rest
+  pose, carrying similarities and reflections exactly, holding width
+  through a right angle, fading and holding; the Pose Animator tables,
+  the Vision mapping's order-independence and mirror symmetry, a fixture
+  character reproducing its drawing when stood as drawn, mirrored, moved
+  and scaled, only the arm fading when the arm is unseen; every bundled
+  costume loading without warnings), 61 shared-package tests; live with
+  `poseiosc-testsend --lively` and `--people 4`: the three old costumes
+  look as before, Noodle bends, Blob follows body and face. Four figures
+  cost the same CPU as the rigid robot did (drawing dominates).
+- To check on a device: Vision's point order and sides (K shows the
+  derived points), the facing rule, and one of Pose Animator's own
+  samples.
+- Versions to 1.10.0 (build 15); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for

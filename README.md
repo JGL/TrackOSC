@@ -83,7 +83,9 @@ Nine apps plus open receiver examples for eight creative-coding environments:
   (`bone:upperArm:left`, `head`, `face:mouth`, `hand:index`…) drawn in
   Illustrator, Inkscape, Figma or Affinity; three bundled, a folder of your
   own that reloads as you save, several people at once, mirroring when
-  someone turns their back, and recording to .mp4.
+  someone turns their back, and recording to .mp4. Whole limbs can be
+  drawn as one piece that bends at the elbow or knee, and characters made
+  for Google's Pose Animator open unchanged.
 - **TrackOSC 3D Costumes** (macOS 15+, RealityKit): dresses the 3D body
   pose in a rigged USDZ model on Apple's motion-capture skeleton (the rig
   ARKit drives, so the Biped Robot and anything made for it works), a
@@ -171,6 +173,11 @@ message rates, camera info, and a live log.</em></p>
   <img src="Images/screenshot-mac-costumes.png" width="90%" alt="Three views of the TrackOSC Costumes window with the synthetic figure wearing the bundled robot, skeleton and Template costumes, with the library, the layer inspector and the display settings beside the stage">
 </p>
 <p align="center"><em>TrackOSC Costumes: the bundled robot, skeleton and Template on the same tracked figure.</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-bending.png" width="90%" alt="Three views of the TrackOSC Costumes window: the striped Noodle costume whose arms and legs bend as single pieces, the Pose Animator-format character Blob with its arms raised and its mouth open, and Blob again with the tracked skeleton and the derived face points drawn over it">
+</p>
+<p align="center"><em>Bending: Noodle's whole limbs, and Blob, a character in Pose Animator's format (right: with the skeleton and derived face points shown).</em></p>
 
 <p align="center">
   <img src="Images/screenshot-mac-costumes3d.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with the test sender's walking 3D figure wearing the mannequin, the blocks and the rigged Blocky model on a floor grid, with the library, the display settings and the rig inspector beside the stage">
@@ -331,13 +338,19 @@ swift run poseiosc-testsend 127.0.0.1 9527
 ```
 
 sends synthetic animated frames of all fifteen message types – point it at
-the receiver and you should see a walking stick figure, a waving hand, a
-face ring with box and jawline, a "HELLO" text box, a "Cat" box, a 3D
-figure two metres from the camera (switch the receiver to **3D**), a QR
-code, a quadruped skeleton, a human box, two drifting outlines, a rocking
-horizon and a rectangle in perspective. Add `--landscape` to send
-landscape-oriented frames instead of portrait. Without Xcode,
-`python3 Examples/Python/trackosc_testsend.py` sends the same scene.
+the receiver and you should see a stick figure facing the camera with a
+face in the real 76-point layout on its head (blinking, brows moving,
+mouth opening), a waving hand on its left wrist, a "HELLO" text box, a
+"Cat" box, a 3D figure two metres from the camera (switch the receiver to
+**3D**), a QR code, a quadruped skeleton, a human box, two drifting
+outlines, a rocking horizon and a rectangle in perspective. Options:
+`--landscape` sends landscape frames instead of portrait; `--lively` adds
+head shakes, hops, arms going up and down and a slow turn on the spot
+that crosses the shoulders (good for bending and physics); `--back`
+stands the figure with its back to the camera; `--people N` sends N
+figures side by side, each with its own face. Without Xcode,
+`python3 Examples/Python/trackosc_testsend.py` sends a simpler version of
+the scene (one figure, a ring for a face).
 
 ```bash
 swift run poseiosc-testlisten 9527
@@ -649,6 +662,36 @@ skeleton, **[** and **]** change costume. The parser and rig are the
 `CostumeCore` package (`cd CostumeCore && swift test` runs fixtures in
 the shapes each drawing app exports); the recipe for each app is in
 `Costumes/Resources/Costumes/README.md`.
+
+**Bending.** A whole limb can be one layer: `bone:arm:left` runs shoulder
+→ elbow → wrist and `bone:leg:right` runs hip → knee → ankle, and the art
+bends at the joint instead of being two rigid pieces. A three-point
+`pivot` line (root, joint, tip) says where the joint is in the drawing;
+without one it is the middle of the layer. Everything in the layer bends
+with it (stripes curve round an elbow), art drawn past the tip (a hand, a
+shoe) rides on the end without stretching, and the joint is rounded so
+the width holds through a right angle. `.stretch`, `.fixed`, `.noflip`,
+`.front` and `.back` work as on rigid layers. The bundled **noodle** shows
+it. (`bone:arm` and `bone:leg` were undocumented aliases of the upper arm
+and thigh before v1.10.)
+
+**Pose Animator characters.** SVGs made for Google's
+[Pose Animator](https://github.com/yemount/pose-animator) open unchanged:
+a `skeleton` group of named joint circles and an `illustration` group of
+paths. Every point of every path (curve handles too) follows the bones of
+the nearest bone group with inverse-square weights, as in their code, so
+the whole drawing bends; sub-groups with their own keypoints ride on
+secondary bones. The body's twelve joints are the ones TrackOSC already
+sends; the face's named points are derived from Apple Vision's 76
+landmarks (Pose Animator used MediaPipe's 468), and without Face Landmarks
+the face rides on the ear line. Paths whose bones are unseen fade out,
+so a webcam that sees only the upper body shows only that. With Mirror on
+the character is drawn as its mirror image, following you like a mirror.
+Press **K** to see the tracked skeleton and the derived face points (the
+wearer's left red, right blue, the first point of each feature ringed).
+The bundled **blob** is an original character in this format, written by
+`cd CostumeCore && swift run costume-examples <folder>`; their repository
+has the skeleton template and their own samples.
 
 ### TrackOSC 3D Costumes
 
@@ -980,7 +1023,8 @@ SynthCore/             Swift package: DSP (PolyBLEP oscillators, ladder and stat
 Synth/                 macOS synth app (knobs, drums, sequencer grid, mapping table, MIDI out)
 CostumeCore/           Swift package: SVG-subset parser (XMLParser, path grammar, transforms,
                        CSS classes), layer-name grammar, 2D rig (bones, head, face, hands,
-                       mirroring, fades), CoreGraphics renderer, fixture tests
+                       mirroring, fades), bone skinning (whole limbs that bend), Pose
+                       Animator characters, CoreGraphics renderer, fixture tests
 Costumes/              macOS costumes app (library with folder bookmarks and hot reload,
                        Canvas stage, mp4 recorder, bundled costumes and recipe README)
 Costume3DCore/         Swift package: Apple's 91-joint motion-capture rig table, T-pose rest,

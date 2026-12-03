@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Blob: an example character in Pose Animator's SVG format
+  (github.com/yemount/pose-animator). TrackOSC Costumes opens files like
+  this unchanged: the "skeleton" group holds the named joints (move them
+  to fit your drawing, never rename them), the "illustration" group holds
+  the art as plain paths. Every point of every path follows the bones
+  nearest to it, so the drawing bends. Written by `swift run
+  costume-examples`; the art is TrackOSC's own.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200px" height="1200px">
+<g id="illustration">
+  <path style="fill:#4A4E69;" d="M511,768.5 C505,799.6 509.7,875.6 510,929.1 C510.3,982.6 508.9,1059.8 513,1089.6 C517.1,1119.3 527.3,1107.5 534.7,1107.6 C542,1107.7 551.8,1119.9 557,1090.4 C562.2,1061 562.3,984 566,930.9 C569.6,877.7 582.3,802.8 579,771.5 C575.7,740.1 557.5,743.3 546.2,742.8 C534.9,742.3 517.1,737.5 511,768.5 Z"/>
+  <path style="fill:#22223B;" d="M559,1084 C549.7,1078 517.7,1081.3 505,1086 C492.3,1090.7 483,1105.7 483,1112 C483,1118.3 492,1122.3 505,1124 C518,1125.7 552,1128.7 561,1122 C570,1115.3 568.3,1090 559,1084 Z"/>
+  <path style="fill:#4A4E69;" d="M621,771.5 C617.7,802.8 630.4,877.7 634,930.9 C637.7,984 637.8,1061 643,1090.4 C648.2,1119.9 658,1107.7 665.3,1107.6 C672.7,1107.5 682.9,1119.3 687,1089.6 C691.1,1059.8 689.7,982.6 690,929.1 C690.3,875.6 695,799.6 689,768.5 C682.9,737.5 665.1,742.3 653.8,742.8 C642.5,743.3 624.3,740.1 621,771.5 Z"/>
+  <path style="fill:#22223B;" d="M641,1084 C650.3,1078 682.3,1081.3 695,1086 C707.7,1090.7 717,1105.7 717,1112 C717,1118.3 708,1122.3 695,1124 C682,1125.7 648,1128.7 639,1122 C630,1115.3 631.7,1090 641,1084 Z"/>
+  <path style="fill:#2F62AD;" d="M473.2,466.6 C455.8,492.1 421.9,563.4 406.5,611.6 C391,659.8 382.1,728.5 380.4,755.8 C378.8,783.2 390.1,774.2 396.6,775.6 C403.2,777 410.1,788.7 419.6,764.2 C429,739.7 435.7,673.5 453.5,628.4 C471.4,583.3 517.3,521.7 526.8,493.4 C536.4,465.1 519.7,463 510.7,458.5 C501.8,454.1 490.5,441.1 473.2,466.6 Z"/>
+  <path style="fill:#FFD9A8;" d="M418,784 C418,799.5 407.3,812 394,812 C380.7,812 370,799.5 370,784 C370,768.5 380.7,756 394,756 C407.3,756 418,768.5 418,784 Z"/>
+  <path style="fill:#2F62AD;" d="M673.2,493.4 C682.7,521.7 728.6,583.3 746.5,628.4 C764.3,673.5 771,739.7 780.4,764.2 C789.9,788.7 796.8,777 803.4,775.6 C809.9,774.2 821.2,783.2 819.6,755.8 C817.9,728.5 809,659.8 793.5,611.6 C778.1,563.4 744.2,492.1 726.8,466.6 C709.5,441.1 698.2,454.1 689.3,458.5 C680.3,463 663.6,465.1 673.2,493.4 Z"/>
+  <path style="fill:#FFD9A8;" d="M830,784 C830,799.5 819.3,812 806,812 C792.7,812 782,799.5 782,784 C782,768.5 792.7,756 806,756 C819.3,756 830,768.5 830,784 Z"/>
+  <path style="fill:#3D7DD8;" d="M486,470 C494.5,441.3 516.8,451.7 545,448 C573.2,444.3 626.8,444.3 655,448 C683.2,451.7 705.5,441.3 714,470 C722.5,498.7 710,568.3 706,620 C702,671.7 707.7,750 690,780 C672.3,810 630,800 600,800 C570,800 527.7,810 510,780 C492.3,750 498,671.7 494,620 C490,568.3 477.5,498.7 486,470 Z"/>
+  <path style="fill:none;stroke:#2F62AD;stroke-width:8;stroke-linecap:round;" d="M540,560 C550,563.3 580,580 600,580 C620,580 650,563.3 660,560"/>
+  <path style="fill:#F2B880;" d="M574,400 C570,408.5 576,419.7 576,430 C576,440.3 570,453.2 574,462 C578,470.8 591.3,482.8 600,482.8 C608.7,482.8 622,470.8 626,462 C630,453.2 624,440.3 624,430 C624,419.7 630,408.5 626,400 C622,391.5 608.7,379.2 600,379.2 C591.3,379.2 578,391.5 574,400 Z"/>
+  <path style="fill:#FFD9A8;" d="M692,300 C692,318.7 687.3,339.8 679.7,356 C672,372.2 659.3,387.7 646,397 C632.7,406.3 615.3,412 600,412 C584.7,412 567.3,406.3 554,397 C540.7,387.7 528,372.2 520.3,356 C512.7,339.8 508,318.7 508,300 C508,281.3 512.7,260.2 520.3,244 C528,227.8 540.7,212.3 554,203 C567.3,193.7 584.7,188 600,188 C615.3,188 632.7,193.7 646,203 C659.3,212.3 672,227.8 679.7,244 C687.3,260.2 692,281.3 692,300 Z"/>
+  <path style="fill:#5E3B2E;" d="M506,270 C502.7,266.3 509.3,225.7 520,210 C530.7,194.3 551.7,181.7 570,176 C588.3,170.3 611.7,170.3 630,176 C648.3,181.7 669.3,194.3 680,210 C690.7,225.7 697.3,266.3 694,270 C690.7,273.7 675.7,240.7 660,232 C644.3,223.3 620,218 600,218 C580,218 555.7,223.3 540,232 C524.3,240.7 509.3,273.7 506,270 Z"/>
+  <path style="fill:#FF9E9E;fill-opacity:0.7;" d="M678.4,337.5 C678.4,343 671.7,347.5 663.4,347.5 C655.1,347.5 648.4,343 648.4,337.5 C648.4,332 655.1,327.5 663.4,327.5 C671.7,327.5 678.4,332 678.4,337.5 Z"/>
+  <path style="fill:#FF9E9E;fill-opacity:0.7;" d="M551.6,337.5 C551.6,343 544.9,347.5 536.6,347.5 C528.3,347.5 521.6,343 521.6,337.5 C521.6,332 528.3,327.5 536.6,327.5 C544.9,327.5 551.6,332 551.6,337.5 Z"/>
+  <path style="fill:#FFFFFF;stroke:#3A2A22;stroke-width:3;" d="M655.8,290 C655.8,285.4 649.4,278.5 644.4,276.1 C639.3,273.8 630.7,273.8 625.6,276.1 C620.6,278.5 614.2,285.4 614.2,290 C614.2,294.6 620.6,301.6 625.6,303.9 C630.7,306.2 639.3,306.2 644.4,303.9 C649.4,301.6 655.8,294.6 655.8,290 Z"/>
+  <path style="fill:#2B2B2B;" d="M641.5,290 C641.5,293.6 638.6,296.5 635,296.5 C631.4,296.5 628.5,293.6 628.5,290 C628.5,286.4 631.4,283.5 635,283.5 C638.6,283.5 641.5,286.4 641.5,290 Z"/>
+  <path style="fill:none;stroke:#5E3B2E;stroke-width:7;stroke-linecap:round;" d="M657.4,265 C655.6,264.5 650.1,262.5 646.4,261.7 C642.6,260.9 638.8,260.3 635,260.3 C631.2,260.3 627.4,260.9 623.6,261.7 C619.9,262.5 614.4,264.5 612.6,265"/>
+  <path style="fill:#FFFFFF;stroke:#3A2A22;stroke-width:3;" d="M544.2,290 C544.2,285.4 550.6,278.5 555.6,276.1 C560.7,273.8 569.3,273.8 574.4,276.1 C579.4,278.5 585.8,285.4 585.8,290 C585.8,294.6 579.4,301.6 574.4,303.9 C569.3,306.2 560.7,306.2 555.6,303.9 C550.6,301.6 544.2,294.6 544.2,290 Z"/>
+  <path style="fill:#2B2B2B;" d="M571.5,290 C571.5,293.6 568.6,296.5 565,296.5 C561.4,296.5 558.5,293.6 558.5,290 C558.5,286.4 561.4,283.5 565,283.5 C568.6,283.5 571.5,286.4 571.5,290 Z"/>
+  <path style="fill:none;stroke:#5E3B2E;stroke-width:7;stroke-linecap:round;" d="M542.6,265 C544.4,264.5 549.9,262.5 553.6,261.7 C557.4,260.9 561.2,260.3 565,260.3 C568.8,260.3 572.6,260.9 576.4,261.7 C580.1,262.5 585.6,264.5 587.4,265"/>
+  <path style="fill:none;stroke:#F2B880;stroke-width:6;stroke-linecap:round;" d="M600,314.5 C598,318.3 586.7,332.9 588,337.4 C589.3,341.9 604.7,340.7 608,341.4"/>
+  <path style="fill:#9C2B2B;stroke:#5A1A1A;stroke-width:3;" d="M570.6,363.5 C570.8,359.7 584.8,357 589.7,355.4 C594.6,353.9 596.6,354.1 600,354.1 C603.4,354.1 605.4,353.9 610.3,355.4 C615.2,357 629.2,359.7 629.4,363.5 C629.6,367.3 616.1,375.4 611.2,378.4 C606.3,381.4 603.7,381.4 600,381.4 C596.3,381.4 593.7,381.4 588.8,378.4 C583.9,375.4 570.4,367.3 570.6,363.5 Z"/>
+</g>
+<g id="skeleton">
+  <polygon style="fill:none;stroke:#000000;" points="700,480 500,480 545,770 655,770"/>
+  <polyline style="fill:none;stroke:#000000;" points="700,480 770,620 800,760"/>
+  <polyline style="fill:none;stroke:#000000;" points="500,480 430,620 400,760"/>
+  <polyline style="fill:none;stroke:#000000;" points="655,770 662,930 665,1090"/>
+  <polyline style="fill:none;stroke:#000000;" points="545,770 538,930 535,1090"/>
+  <circle id="leftShoulder" cx="700" cy="480" r="8.2"/>
+  <circle id="rightShoulder" cx="500" cy="480" r="8.2"/>
+  <circle id="leftElbow" cx="770" cy="620" r="8.2"/>
+  <circle id="rightElbow" cx="430" cy="620" r="8.2"/>
+  <circle id="leftWrist" cx="800" cy="760" r="8.2"/>
+  <circle id="rightWrist" cx="400" cy="760" r="8.2"/>
+  <circle id="leftHip" cx="655" cy="770" r="8.2"/>
+  <circle id="rightHip" cx="545" cy="770" r="8.2"/>
+  <circle id="leftKnee" cx="662" cy="930" r="8.2"/>
+  <circle id="rightKnee" cx="538" cy="930" r="8.2"/>
+  <circle id="leftAnkle" cx="665" cy="1090" r="8.2"/>
+  <circle id="rightAnkle" cx="535" cy="1090" r="8.2"/>
+  <circle id="rightBrow0" cx="542.6" cy="269" r="0.8"/>
+  <circle id="rightBrow1" cx="553.6" cy="265.7" r="0.8"/>
+  <circle id="rightBrow2" cx="565" cy="264.3" r="0.8"/>
+  <circle id="rightBrow3" cx="576.4" cy="265.7" r="0.8"/>
+  <circle id="rightBrow4" cx="587.4" cy="269" r="0.8"/>
+  <circle id="rightEye0" cx="549.6" cy="290" r="0.8"/>
+  <circle id="rightEye1" cx="558.1" cy="283.7" r="0.8"/>
+  <circle id="rightEye2" cx="571.9" cy="283.7" r="0.8"/>
+  <circle id="rightEye3" cx="580.4" cy="290" r="0.8"/>
+  <circle id="rightEye4" cx="571.9" cy="296.3" r="0.8"/>
+  <circle id="rightEye5" cx="558.1" cy="296.3" r="0.8"/>
+  <circle id="rightNose0" cx="581.8" cy="333.4" r="0.8"/>
+  <circle id="rightNose1" cx="590.9" cy="333.4" r="0.8"/>
+  <circle id="rightMouthCorner" cx="570.6" cy="363.5" r="0.8"/>
+  <circle id="rightUpperLipTop0" cx="580" cy="358.9" r="0.8"/>
+  <circle id="rightUpperLipTop1" cx="589.7" cy="355.4" r="0.8"/>
+  <circle id="rightUpperLipBottom1" cx="589.7" cy="363.1" r="0.8"/>
+  <circle id="rightLowerLipTop0" cx="589" cy="369.4" r="0.8"/>
+  <circle id="rightLowerLipBottom0" cx="579.2" cy="371.6" r="0.8"/>
+  <circle id="rightLowerLipBottom1" cx="588.8" cy="378.4" r="0.8"/>
+  <circle id="rightMiddleLip" cx="579.4" cy="363.5" r="0.8"/>
+  <circle id="rightJaw0" cx="528" cy="240" r="0.8"/>
+  <circle id="rightJaw1" cx="525" cy="262" r="0.8"/>
+  <circle id="rightJaw2" cx="526.5" cy="297" r="0.8"/>
+  <circle id="rightJaw3" cx="528.5" cy="320.3" r="0.8"/>
+  <circle id="rightJaw4" cx="534.4" cy="342.8" r="0.8"/>
+  <circle id="rightJaw5" cx="544.2" cy="364" r="0.8"/>
+  <circle id="rightJaw6" cx="558.3" cy="382.5" r="0.8"/>
+  <circle id="rightJaw7" cx="577.5" cy="395.5" r="0.8"/>
+  <circle id="rightTop0" cx="560" cy="196" r="0.8"/>
+  <circle id="rightTop1" cx="532" cy="222" r="0.8"/>
+  <circle id="leftBrow0" cx="657.4" cy="269" r="0.8"/>
+  <circle id="leftBrow1" cx="646.4" cy="265.7" r="0.8"/>
+  <circle id="leftBrow2" cx="635" cy="264.3" r="0.8"/>
+  <circle id="leftBrow3" cx="623.6" cy="265.7" r="0.8"/>
+  <circle id="leftBrow4" cx="612.6" cy="269" r="0.8"/>
+  <circle id="leftEye0" cx="650.4" cy="290" r="0.8"/>
+  <circle id="leftEye1" cx="641.9" cy="283.7" r="0.8"/>
+  <circle id="leftEye2" cx="628.1" cy="283.7" r="0.8"/>
+  <circle id="leftEye3" cx="619.6" cy="290" r="0.8"/>
+  <circle id="leftEye4" cx="628.1" cy="296.3" r="0.8"/>
+  <circle id="leftEye5" cx="641.9" cy="296.3" r="0.8"/>
+  <circle id="leftNose0" cx="618.2" cy="333.4" r="0.8"/>
+  <circle id="leftNose1" cx="609.1" cy="333.4" r="0.8"/>
+  <circle id="leftMouthCorner" cx="629.4" cy="363.5" r="0.8"/>
+  <circle id="leftUpperLipTop0" cx="620" cy="358.9" r="0.8"/>
+  <circle id="leftUpperLipTop1" cx="610.3" cy="355.4" r="0.8"/>
+  <circle id="leftUpperLipBottom1" cx="610.3" cy="363.1" r="0.8"/>
+  <circle id="leftLowerLipTop0" cx="611" cy="369.4" r="0.8"/>
+  <circle id="leftLowerLipBottom0" cx="620.8" cy="371.6" r="0.8"/>
+  <circle id="leftLowerLipBottom1" cx="611.2" cy="378.4" r="0.8"/>
+  <circle id="leftMiddleLip" cx="620.6" cy="363.5" r="0.8"/>
+  <circle id="leftJaw0" cx="672" cy="240" r="0.8"/>
+  <circle id="leftJaw1" cx="675" cy="262" r="0.8"/>
+  <circle id="leftJaw2" cx="673.5" cy="297" r="0.8"/>
+  <circle id="leftJaw3" cx="671.5" cy="320.3" r="0.8"/>
+  <circle id="leftJaw4" cx="665.6" cy="342.8" r="0.8"/>
+  <circle id="leftJaw5" cx="655.8" cy="364" r="0.8"/>
+  <circle id="leftJaw6" cx="641.7" cy="382.5" r="0.8"/>
+  <circle id="leftJaw7" cx="622.5" cy="395.5" r="0.8"/>
+  <circle id="leftTop0" cx="640" cy="196" r="0.8"/>
+  <circle id="leftTop1" cx="668" cy="222" r="0.8"/>
+  <circle id="nose0" cx="600" cy="293.5" r="0.8"/>
+  <circle id="nose1" cx="600" cy="304" r="0.8"/>
+  <circle id="nose2" cx="600" cy="314.5" r="0.8"/>
+  <circle id="nose3" cx="600" cy="325" r="0.8"/>
+  <circle id="nose4" cx="600" cy="333.4" r="0.8"/>
+  <circle id="upperLipTopMid" cx="600" cy="354.1" r="0.8"/>
+  <circle id="upperLipBottomMid" cx="600" cy="362.7" r="0.8"/>
+  <circle id="lowerLipTopMid" cx="600" cy="371.1" r="0.8"/>
+  <circle id="lowerLipBottomMid" cx="600" cy="381.4" r="0.8"/>
+  <circle id="jawMid" cx="600" cy="401" r="0.8"/>
+  <circle id="topMid" cx="600" cy="190" r="0.8"/>
+</g>
+</svg>

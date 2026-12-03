@@ -15,36 +15,36 @@ struct InspectorPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let costume = store.costume {
+                if let puppet = store.puppet {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(costume.name).font(.headline)
-                        Text(costume.summary).font(.caption).foregroundStyle(.secondary)
-                        Text("viewBox \(Int(costume.document.viewBox.width)) \u{00D7} \(Int(costume.document.viewBox.height)), \(costume.guides.count) guide\(costume.guides.count == 1 ? "" : "s")")
+                        Text(puppet.name).font(.headline)
+                        Text(puppet.summary).font(.caption).foregroundStyle(.secondary)
+                        Text("\(puppet.kindName), viewBox \(Int(puppet.viewBox.width)) \u{00D7} \(Int(puppet.viewBox.height))\(puppet.guideCount > 0 ? ", \(puppet.guideCount) guide\(puppet.guideCount == 1 ? "" : "s")" : "")")
                             .font(.caption2).foregroundStyle(.tertiary)
                         if store.scene.isLive {
-                            Text(store.isFacingAway ? "Facing away (mirrored)" : "Facing the camera").font(.caption).foregroundStyle(.secondary)
+                            Text(facingText(puppet)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    if !costume.warnings.isEmpty {
+                    if !puppet.warnings.isEmpty {
                         GroupBox {
                             VStack(alignment: .leading, spacing: 4) {
-                                ForEach(Array(costume.warnings.enumerated()), id: \.offset) { _, warning in
+                                ForEach(Array(puppet.warnings.enumerated()), id: \.offset) { _, warning in
                                     Label(warning, systemImage: "exclamationmark.triangle").font(.caption)
                                 }
                             }
                         } label: { Text("Warnings").foregroundStyle(.orange) }
                     }
-                    GroupBox("Layers") {
+                    GroupBox(partsTitle(puppet)) {
                         VStack(alignment: .leading, spacing: 3) {
-                            ForEach(costume.layers) { layer in
+                            ForEach(puppet.parts) { part in
                                 HStack(spacing: 6) {
                                     Circle()
-                                        .fill(store.liveLayers.contains(layer.id) ? Color.green : Color.primary.opacity(0.15))
+                                        .fill(store.liveLayers.contains(part.id) ? Color.green : Color.primary.opacity(0.15))
                                         .frame(width: 7, height: 7)
-                                    Text(layer.label).font(.caption.monospaced()).lineLimit(1)
+                                    Text(part.label).font(.caption.monospaced()).lineLimit(1)
                                     Spacer()
-                                    Text(roleName(layer.name.role)).font(.caption2).foregroundStyle(.secondary)
-                                    if layer.pivot != nil { Image(systemName: "line.diagonal").font(.caption2).foregroundStyle(.tertiary).help("Has a pivot") }
+                                    Text(part.detail).font(.caption2).foregroundStyle(.secondary)
+                                    if part.hasPivot { Image(systemName: "line.diagonal").font(.caption2).foregroundStyle(.tertiary).help("Has a pivot") }
                                 }
                             }
                         }
@@ -65,7 +65,7 @@ struct InspectorPanel: View {
                 row("Hands", store.scene.hands.count)
                 row("Faces", store.scene.faces.count, note: store.scene.faces.contains { $0.landmarks.count >= 76 } ? "with landmarks" : nil)
                 if store.scene.isAttract { Text("Attract figure").font(.caption).foregroundStyle(.secondary) }
-                Text("Face parts need the Face Landmarks detector; hand parts need Hands. Without them they follow the head and the wrists.")
+                Text("Face parts need the Face Landmarks detector; hand parts need Hands. Without them they follow the head and the wrists. With the skeleton shown (K), a character's derived face points are dotted: the wearer's left red, right blue.")
                     .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -80,15 +80,15 @@ struct InspectorPanel: View {
         }
     }
 
-    private func roleName(_ role: LayerRole) -> String {
-        switch role {
-        case .bone(let bone, let side): "\(bone.rawValue)\(side.map { " \($0.rawValue)" } ?? "")"
-        case .head: "head"
-        case .face(let part): "face \(part.rawValue)"
-        case .hand(let part, let phalanx, let side): "hand \(part.rawValue)\(phalanx.map { " \($0)" } ?? "")\(side == .any ? "" : " \(side.rawValue)")"
-        case .guide(let g): "guide \(g)"
-        case .pivot: "pivot"
-        case .scenery: "scenery"
+    private func partsTitle(_ puppet: Puppet) -> String {
+        if case .poseAnimator = puppet { return "Bone groups" }
+        return "Layers"
+    }
+
+    private func facingText(_ puppet: Puppet) -> String {
+        switch puppet {
+        case .layered: store.isFacingAway ? "Facing away (mirrored)" : "Facing the camera"
+        case .poseAnimator: store.isFacingAway ? "Drawn mirrored (the figure is the drawing's mirror image)" : "Drawn as it was drawn"
         }
     }
 }

@@ -5,17 +5,48 @@
 //  Sends synthetic animated Poseiosc/VisionOSC frames over OSC so the macOS
 //  receiver can be tested without an iPhone.
 //
-//  Usage: swift run poseiosc-testsend [--landscape] [host] [port]
-//  Defaults: portrait frames to 127.0.0.1 9527
+//  Usage: swift run poseiosc-testsend [--landscape] [--lively] [--back]
+//                                     [--people N] [host] [port]
+//  Defaults: one figure facing the camera, portrait frames, to 127.0.0.1 9527.
+//    --lively    head shakes, hops, arms up and down, and a slow turn on the
+//                spot that crosses the shoulders (for bending and physics)
+//    --back      the figure stands with its back to the camera
+//    --people N  N figures side by side (1…6), each with its own face
 //
 
 import Foundation
 import PoseioscShared
 import SwiftOSC
 
-var arguments = Array(CommandLine.arguments.dropFirst())
-let isLandscape = arguments.contains("--landscape")
-arguments.removeAll { $0 == "--landscape" }
+struct Options {
+    var isLandscape = false, isLively = false, isBack = false
+    var peopleCount = 1
+    var positional: [String] = []
+
+    init(_ arguments: [String]) {
+        var index = 0
+        while index < arguments.count {
+            switch arguments[index] {
+            case "--landscape": isLandscape = true
+            case "--lively": isLively = true
+            case "--back": isBack = true
+            case "--people":
+                if index + 1 < arguments.count, let n = Int(arguments[index + 1]) {
+                    peopleCount = min(max(n, 1), 6)
+                    index += 1
+                }
+            default: positional.append(arguments[index])
+            }
+            index += 1
+        }
+    }
+}
+let options = Options(Array(CommandLine.arguments.dropFirst()))
+let isLandscape = options.isLandscape
+let isLively = options.isLively
+let isBack = options.isBack
+let peopleCount = options.peopleCount
+let arguments = options.positional
 let host = arguments.count > 0 ? arguments[0] : "127.0.0.1"
 let port = arguments.count > 1 ? UInt16(arguments[1]) ?? 9527 : 9527
 
@@ -37,114 +68,130 @@ do {
     exit(1)
 }
 
-print("poseiosc-testsend → \(host):\(port) at \(Int(fps)) fps, \(frameWidth)x\(frameHeight) \(cameraInfo.orientationName) (Ctrl-C to stop)")
+print("poseiosc-testsend → \(host):\(port) at \(Int(fps)) fps, \(frameWidth)x\(frameHeight) \(cameraInfo.orientationName), \(peopleCount) \(peopleCount == 1 ? "figure" : "figures")\(isLively ? ", lively" : "")\(isBack ? ", back to camera" : "") (Ctrl-C to stop)")
 
-/// A stick figure whose limbs sway with sine waves, roughly centered in frame.
-func syntheticPose(time t: Double) -> PoseDetection {
-    let w = Float(frameWidth), h = Float(frameHeight)
-    let cx = w / 2 + sinf(Float(t) * 0.7) * w * 0.1
-    let sway = sinf(Float(t) * 2) * 60
-    let step = sinf(Float(t) * 4) * 80
-
-    func p(_ x: Float, _ y: Float) -> WirePoint { WirePoint(x: x, y: y, confidence: 0.9) }
-
-    let headY = h * 0.2
-    let shoulderY = h * 0.32
-    let hipY = h * 0.55
-    let kneeY = h * 0.72
-    let ankleY = h * 0.9
-
-    return PoseDetection(confidence: 0.95, joints: [
-        p(cx, headY),                        // nose
-        p(cx - 25, headY - 15),              // leftEye
-        p(cx + 25, headY - 15),              // rightEye
-        p(cx - 50, headY),                   // leftEar
-        p(cx + 50, headY),                   // rightEar
-        p(cx - 110, shoulderY),              // leftShoulder
-        p(cx + 110, shoulderY),              // rightShoulder
-        p(cx - 150 - sway, shoulderY + 180), // leftElbow
-        p(cx + 150 + sway, shoulderY + 180), // rightElbow
-        p(cx - 170 - sway * 1.5, shoulderY + 360), // leftWrist
-        p(cx + 170 + sway * 1.5, shoulderY + 360), // rightWrist
-        p(cx - 80, hipY),                    // leftHip
-        p(cx + 80, hipY),                    // rightHip
-        p(cx - 90 - step, kneeY),            // leftKnee
-        p(cx + 90 + step, kneeY),            // rightKnee
-        p(cx - 95 - step, ankleY),           // leftAnkle
-        p(cx + 95 + step, ankleY)            // rightAnkle
-    ])
+/// One synthetic person: the 2D pose and, while they face the camera, a
+/// face in the real 76-point layout sitting on the pose's head.
+struct SyntheticFigure {
+    var pose: PoseDetection
+    var face: FaceDetection?
+    var faceBox: FaceBoxDetection?
+    var faceContour: FaceContourDetection?
 }
 
-/// A waving hand: wrist fixed, fingers fanning with time.
-func syntheticHand(time t: Double) -> HandDetection {
+/// A stick figure facing the camera (so its left is on the picture's
+/// right), limbs swaying with sine waves. With several people each gets a
+/// slot across the frame and a phase of its own. `--lively` adds head
+/// shakes, hops, arms going up and down and a turn on the spot; `--back`
+/// turns the figure round.
+func syntheticFigure(time t: Double, index: Int = 0, count: Int = 1) -> SyntheticFigure {
     let w = Float(frameWidth), h = Float(frameHeight)
-    let wristX = w * 0.75, wristY = h * 0.45
+    let tf = Float(t) + Float(index) * 1.7
+    let slot = w / Float(count)
+    let scale = min(1, slot / 600)
+    let cx = slot * (Float(index) + 0.5) + sinf(tf * 0.7) * slot * 0.1
+    let sway = sinf(tf * 2) * 60
+    let step = sinf(tf * 4) * 80
+
+    // 1 = facing the camera, −1 = back to it; in between the body narrows and the shoulders cross.
+    var turn: Float = isBack ? -1 : 1
+    var hop: Float = 0
+    var raise: Float = 0
+    var headRoll = sinf(tf * 1.1) * 0.08
+    if isLively {
+        let cycle = fmodf(tf, 12)
+        if cycle > 8 && cycle < 11 { turn *= cosf((cycle - 8) / 3 * 2 * .pi) }
+        let hopPhase = fmodf(tf, 4)
+        if hopPhase < 0.6 { hop = -sinf(hopPhase / 0.6 * .pi) * 120 }
+        raise = (sinf(tf * 1.7) + 1) / 2
+        headRoll = sinf(tf * 5) * 0.3 * max(0, sinf(tf * 0.9))
+    }
+
+    let hipY = h * 0.55
+    func p(_ dx: Float, _ y: Float) -> WirePoint {
+        WirePoint(x: cx + dx * turn * scale, y: hipY + (y - hipY) * scale + hop, confidence: 0.9)
+    }
+    let headY = h * 0.2
+    let shoulderY = h * 0.32
+    let kneeY = h * 0.72
+    let ankleY = h * 0.9
+    func head(_ dx: Float, _ dy: Float) -> WirePoint {
+        p(dx * cosf(headRoll) - dy * sinf(headRoll), headY + dx * sinf(headRoll) + dy * cosf(headRoll))
+    }
+    let elbowY = shoulderY + 180 - raise * 300
+    let wristY = shoulderY + 360 - raise * 640
+
+    // The subject's left is at +x when they face the camera.
+    let pose = PoseDetection(confidence: 0.95, joints: [
+        head(0, 0),                          // nose
+        head(25, -15),                       // leftEye
+        head(-25, -15),                      // rightEye
+        head(50, 0),                         // leftEar
+        head(-50, 0),                        // rightEar
+        p(110, shoulderY),                   // leftShoulder
+        p(-110, shoulderY),                  // rightShoulder
+        p(150 + sway, elbowY),               // leftElbow
+        p(-150 - sway, elbowY),              // rightElbow
+        p(170 + sway * 1.5, wristY),         // leftWrist
+        p(-170 - sway * 1.5, wristY),        // rightWrist
+        p(80, hipY),                         // leftHip
+        p(-80, hipY),                        // rightHip
+        p(90 + step, kneeY),                 // leftKnee
+        p(-90 - step, kneeY),                // rightKnee
+        p(95 + step, ankleY),                // leftAnkle
+        p(-95 - step, ankleY)                // rightAnkle
+    ])
+
+    // The face: only while enough of it is turned to the camera.
+    guard turn > 0.25 else { return SyntheticFigure(pose: pose) }
+    let leftEye = pose.joints[1], rightEye = pose.joints[2]
+    let ux = leftEye.x - rightEye.x, uy = leftEye.y - rightEye.y
+    let unit = max(1, hypotf(ux, uy))
+    let ax = ux / unit, ay = uy / unit           // towards the subject's left
+    let dx = -ay, dy = ax                        // down the face
+    let ox = (leftEye.x + rightEye.x) / 2, oy = (leftEye.y + rightEye.y) / 2
+    let blink: Float = fmodf(tf, 3.1) < 0.15 ? 0.05 : 1
+    let mouthOpen = 0.05 + 0.45 * (sinf(tf * 2.3) + 1) / 2
+    let browRaise = (sinf(tf * 0.8) + 1) / 2
+    let points = FaceLandmarks.canonical(eyeOpen: blink, browRaise: browRaise, mouthOpen: mouthOpen).map { q in
+        WirePoint(x: ox + (q.x * ax + q.y * dx) * unit, y: oy + (q.x * ay + q.y * dy) * unit, confidence: 0.8)
+    }
+    let xs = points.map(\.x), ys = points.map(\.y)
+    let box = FaceBoxDetection(
+        confidence: 0.92,
+        box: WireRect(left: xs.min()!, top: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!),
+        rollDegrees: atan2f(ay, ax) * 180 / .pi,
+        yawDegrees: (1 - turn) * 60 + cosf(tf * 0.5) * 10,
+        pitchDegrees: 0
+    )
+    let contour = FaceContourDetection(confidence: 0.92, points: points[FaceLandmarks.faceContour].map { WireXY(x: $0.x, y: $0.y) })
+    return SyntheticFigure(pose: pose, face: FaceDetection(confidence: 0.92, points: points), faceBox: box, faceContour: contour)
+}
+
+func syntheticPose(time t: Double) -> PoseDetection { syntheticFigure(time: t).pose }
+
+/// A waving hand on the first figure's left wrist: fingers continue the
+/// forearm and fan with time.
+func syntheticHand(time t: Double) -> HandDetection {
+    let joints17 = syntheticFigure(time: t, index: 0, count: peopleCount).pose.joints
+    let elbow = joints17[7], wrist = joints17[9]
+    let forearm = atan2f(wrist.y - elbow.y, wrist.x - elbow.x)
+    let size = max(12, hypotf(wrist.x - elbow.x, wrist.y - elbow.y) / 8)
     let wave = sinf(Float(t) * 3) * 0.3
 
-    var joints: [WirePoint] = [WirePoint(x: wristX, y: wristY, confidence: 0.9)]
+    var joints: [WirePoint] = [WirePoint(x: wrist.x, y: wrist.y, confidence: 0.9)]
     for finger in 0..<5 {
-        let baseAngle = -Float.pi / 2 + (Float(finger) - 2) * (0.28 + wave * 0.15)
+        let baseAngle = forearm + (Float(finger) - 2) * (0.28 + wave * 0.15)
         for segment in 1...4 {
-            let radius = Float(segment) * 45
+            let radius = Float(segment) * size
             joints.append(WirePoint(
-                x: wristX + cosf(baseAngle) * radius,
-                y: wristY + sinf(baseAngle) * radius,
+                x: wrist.x + cosf(baseAngle) * radius,
+                y: wrist.y + sinf(baseAngle) * radius,
                 confidence: 0.85
             ))
         }
     }
     return HandDetection(confidence: 0.9, joints: joints)
-}
-
-/// A ring of 76 points bobbing around a face center, so the receiver has
-/// something plausible to draw.
-func syntheticFace(time t: Double) -> FaceDetection {
-    let w = Float(frameWidth), h = Float(frameHeight)
-    let cx = w * 0.3, cy = h * 0.25 + sinf(Float(t)) * 30
-    var points: [WirePoint] = []
-    for i in 0..<WireCounts.facePoints {
-        let angle = Float(i) / Float(WireCounts.facePoints) * 2 * .pi
-        let radius: Float = 90 + sinf(angle * 3 + Float(t) * 2) * 12
-        points.append(WirePoint(
-            x: cx + cosf(angle) * radius,
-            y: cy + sinf(angle) * radius * 1.3,
-            confidence: 0.8
-        ))
-    }
-    return FaceDetection(confidence: 0.92, points: points)
-}
-
-/// The synthetic face's boundary: a box hugging the same ellipse as
-/// syntheticFace (so box, contour, and landmark ring coincide on screen),
-/// with an animated roll.
-func syntheticFaceBox(time t: Double) -> FaceBoxDetection {
-    let w = Float(frameWidth), h = Float(frameHeight)
-    let cx = w * 0.3, cy = h * 0.25 + sinf(Float(t)) * 30
-    let radiusX: Float = 102, radiusY: Float = 102 * 1.3  // max landmark radius (90 + 12)
-    return FaceBoxDetection(
-        confidence: 0.92,
-        box: WireRect(left: cx - radiusX, top: cy - radiusY, width: radiusX * 2, height: radiusY * 2),
-        rollDegrees: sinf(Float(t)) * 20,
-        yawDegrees: cosf(Float(t) * 0.5) * 15,
-        pitchDegrees: 0
-    )
-}
-
-/// The synthetic face's jawline: an open 17-point arc across the lower half
-/// of the same ellipse, ear → chin → ear.
-func syntheticFaceContour(time t: Double) -> FaceContourDetection {
-    let w = Float(frameWidth), h = Float(frameHeight)
-    let cx = w * 0.3, cy = h * 0.25 + sinf(Float(t)) * 30
-    let pointCount = 17
-    let points = (0..<pointCount).map { i -> WireXY in
-        // Sweep 0…π (left ear to right ear through the chin, y down).
-        let angle = Float(i) / Float(pointCount - 1) * .pi
-        return WireXY(
-            x: cx + cosf(angle) * 95,
-            y: cy + sinf(angle) * 95 * 1.3
-        )
-    }
-    return FaceContourDetection(confidence: 0.92, points: points)
 }
 
 func syntheticText(time t: Double) -> BoxDetection {
@@ -178,7 +225,8 @@ func syntheticAnimal(time t: Double) -> BoxDetection {
 /// A 1.75 m figure walking on the spot about 2 m from the camera, in metres
 /// (Vision camera-relative space: x right, y up), with each joint's pixel
 /// projection computed by a simple pinhole model so the 2D and 3D pictures
-/// agree. The sign of z is provisional until confirmed on device.
+/// agree. It faces the camera, so its left is at +x. The sign of z is
+/// provisional until confirmed on device.
 func syntheticPose3D(time t: Double) -> Pose3DDetection {
     let w = Float(frameWidth), h = Float(frameHeight)
     let tf = Float(t)
@@ -199,18 +247,18 @@ func syntheticPose3D(time t: Double) -> Pose3DDetection {
         j(drift, ry + 0.50),                            // centerShoulder
         j(drift, ry + 0.65),                            // centerHead
         j(drift, ry + 0.78),                            // topHead
-        j(drift - 0.20, ry + 0.50),                     // leftShoulder
-        j(drift - 0.25, ry + 0.25, swing),              // leftElbow
-        j(drift - 0.28, ry, swing * 2),                 // leftWrist
-        j(drift + 0.20, ry + 0.50),                     // rightShoulder
-        j(drift + 0.25, ry + 0.25, -swing),             // rightElbow
-        j(drift + 0.28, ry, -swing * 2),                // rightWrist
-        j(drift - 0.10, ry),                            // leftHip
-        j(drift - 0.12, ry - 0.45, -swing),             // leftKnee
-        j(drift - 0.12, ry - 0.90, -swing * 1.5),       // leftAnkle
-        j(drift + 0.10, ry),                            // rightHip
-        j(drift + 0.12, ry - 0.45, swing),              // rightKnee
-        j(drift + 0.12, ry - 0.90, swing * 1.5)         // rightAnkle
+        j(drift + 0.20, ry + 0.50),                     // leftShoulder
+        j(drift + 0.25, ry + 0.25, swing),              // leftElbow
+        j(drift + 0.28, ry, swing * 2),                 // leftWrist
+        j(drift - 0.20, ry + 0.50),                     // rightShoulder
+        j(drift - 0.25, ry + 0.25, -swing),             // rightElbow
+        j(drift - 0.28, ry, -swing * 2),                // rightWrist
+        j(drift + 0.10, ry),                            // leftHip
+        j(drift + 0.12, ry - 0.45, -swing),             // leftKnee
+        j(drift + 0.12, ry - 0.90, -swing * 1.5),       // leftAnkle
+        j(drift - 0.10, ry),                            // rightHip
+        j(drift - 0.12, ry - 0.45, swing),              // rightKnee
+        j(drift - 0.12, ry - 0.90, swing * 1.5)         // rightAnkle
     ])
 }
 
@@ -263,10 +311,9 @@ func syntheticAnimalPose(time t: Double) -> AnimalPoseDetection {
     ])
 }
 
-/// A whole-body box hugging the synthetic 2D pose.
-func syntheticHuman(time t: Double) -> HumanDetection {
-    let joints = syntheticPose(time: t).joints
-    let xs = joints.map(\.x), ys = joints.map(\.y)
+/// A whole-body box hugging a synthetic 2D pose.
+func syntheticHuman(around pose: PoseDetection) -> HumanDetection {
+    let xs = pose.joints.map(\.x), ys = pose.joints.map(\.y)
     let margin: Float = 40
     return HumanDetection(
         confidence: 0.97,
@@ -326,19 +373,20 @@ func syntheticRectangle(time t: Double) -> RectangleDetection {
 let start = Date()
 while true {
     let t = Date().timeIntervalSince(start)
+    let figures = (0..<peopleCount).map { syntheticFigure(time: t, index: $0, count: peopleCount) }
     let messages: [OSCMessage] = [
         WireCodec.encodeCameraInfo(cameraInfo),
-        WireCodec.encodePoses(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticPose(time: t)])),
+        WireCodec.encodePoses(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.map(\.pose))),
         WireCodec.encodeHands(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticHand(time: t)])),
-        WireCodec.encodeFaces(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticFace(time: t)])),
-        WireCodec.encodeFaceBoxes(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticFaceBox(time: t)])),
-        WireCodec.encodeFaceContours(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticFaceContour(time: t)])),
+        WireCodec.encodeFaces(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.compactMap(\.face))),
+        WireCodec.encodeFaceBoxes(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.compactMap(\.faceBox))),
+        WireCodec.encodeFaceContours(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.compactMap(\.faceContour))),
         WireCodec.encodeTexts(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticText(time: t)])),
         WireCodec.encodeAnimals(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticAnimal(time: t)])),
         WireCodec.encodePoses3D(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticPose3D(time: t)])),
         WireCodec.encodeBarcodes(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticBarcode(time: t)])),
         WireCodec.encodeAnimalPoses(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticAnimalPose(time: t)])),
-        WireCodec.encodeHumans(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticHuman(time: t)])),
+        WireCodec.encodeHumans(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.map { syntheticHuman(around: $0.pose) })),
         WireCodec.encodeContours(DetectionFrame(width: frameWidth, height: frameHeight, detections: syntheticContours(time: t))),
         WireCodec.encodeHorizon(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticHorizon(time: t)])),
         WireCodec.encodeRectangles(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticRectangle(time: t)]))

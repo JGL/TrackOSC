@@ -37,4 +37,24 @@ struct FaceLandmarksTests {
         #expect(FaceLandmarks.mouthOpenness(face(mouthGap: 30)) == 0.5)
         #expect(FaceLandmarks.mouthOpenness(Array(face(mouthGap: 30).prefix(10))) == nil)
     }
+
+    @Test func canonicalFaceFollowsTheLayout() {
+        let face = FaceLandmarks.canonical(mouthOpen: 0.4)
+        #expect(face.count == 76)
+        // Pupils one unit apart on the eye line, the subject's left at +x.
+        #expect(face[FaceLandmarks.leftPupil].x == 0.5 && face[FaceLandmarks.rightPupil].x == -0.5)
+        #expect(face[FaceLandmarks.leftEye].allSatisfy { $0.x > 0 })
+        #expect(face[FaceLandmarks.rightEyebrow].allSatisfy { $0.x < 0 && $0.y < 0 })
+        // The helpers read back what was asked for.
+        let wire = face.map { WirePoint(x: $0.x * 100, y: $0.y * 100, confidence: 1) }
+        #expect(abs((FaceLandmarks.mouthOpenness(wire) ?? 0) - 0.4) < 1e-4)
+        // Chin is the middle of the jaw, below the mouth; the crest runs down the face.
+        let chin = face[FaceLandmarks.faceContour.lowerBound + 8]
+        #expect(abs(chin.x) < 1e-5 && chin.y > face[FaceLandmarks.innerLipBottom].y)
+        let crest = Array(face[FaceLandmarks.noseCrest])
+        #expect(zip(crest, crest.dropFirst()).allSatisfy { $0.y < $1.y })
+        // A blink closes the eyes without moving the pupils.
+        let blink = FaceLandmarks.canonical(eyeOpen: 0)
+        #expect(abs(blink[1].y) < 0.01 && blink[FaceLandmarks.leftPupil].y == 0)
+    }
 }

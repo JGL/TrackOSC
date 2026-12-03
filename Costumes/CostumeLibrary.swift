@@ -107,13 +107,13 @@ final class CostumeLibrary {
         entries = found
     }
 
-    func load(_ entry: CostumeEntry) -> Costume? {
-        guard let document = try? SVGParser.parse(contentsOf: entry.url) else { return nil }
-        return Costume(name: entry.name, document: document)
+    /// A TrackOSC costume or a Pose Animator character, whichever the file is.
+    func load(_ entry: CostumeEntry) -> Puppet? {
+        try? PuppetLoader.load(name: entry.name, contentsOf: entry.url)
     }
 
     func loadError(_ entry: CostumeEntry) -> String? {
-        do { _ = try SVGParser.parse(contentsOf: entry.url); return nil } catch { return error.localizedDescription }
+        do { _ = try PuppetLoader.load(name: entry.name, contentsOf: entry.url); return nil } catch { return error.localizedDescription }
     }
 
     // MARK: - Watching

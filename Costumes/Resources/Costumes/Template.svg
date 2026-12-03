@@ -12,6 +12,9 @@
 
   bone:<part>[:left|right]  torso, shoulders, hips, neck, upperArm,
                             forearm, hand, thigh, shin, foot
+  bone:arm:left / bone:leg:right   a WHOLE limb as one piece that bends
+                            at the elbow or knee (three-point pivot:
+                            root, joint, tip); see noodle.svg
   head                      spans the ears
   face:<part>               leftEye, rightEye, leftBrow, rightBrow, nose,
                             mouth, jaw, face – on Face Landmarks, else

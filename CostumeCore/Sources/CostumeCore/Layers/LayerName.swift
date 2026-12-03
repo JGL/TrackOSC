@@ -9,6 +9,7 @@
 //    bone:torso | bone:shoulders | bone:hips | bone:neck
 //    bone:upperArm:left | bone:forearm:right | bone:hand:left
 //    bone:thigh:left | bone:shin:right | bone:foot:left
+//    bone:arm:left | bone:leg:right     (one piece that bends; pivot = 3 points)
 //    head
 //    face:leftEye | face:rightEye | face:leftBrow | face:rightBrow
 //    face:nose | face:mouth | face:jaw | face:face
@@ -36,6 +37,11 @@ public enum BodyBone: String, Sendable, Codable, CaseIterable {
     public var defaultAxisIsHorizontal: Bool { self == .shoulders || self == .hips }
 }
 
+/// A whole limb drawn as one piece that bends at its middle joint.
+public enum Limb: String, Sendable, Codable, CaseIterable {
+    case arm, leg
+}
+
 public enum FacePart: String, Sendable, Codable, CaseIterable {
     case leftEye, rightEye, leftBrow, rightBrow, nose, mouth, jaw, face
 }
@@ -48,6 +54,8 @@ public enum HandSide: String, Sendable, Codable, CaseIterable { case left, right
 
 public enum LayerRole: Sendable, Equatable {
     case bone(BodyBone, Side?)
+    /// `bone:arm:left`, `bone:leg:right`: shoulder → elbow → wrist or hip → knee → ankle, bending.
+    case limb(Limb, Side)
     case head
     case face(FacePart)
     case hand(HandPart, phalanx: Int?, HandSide)
@@ -108,6 +116,11 @@ public struct LayerName: Sendable, Equatable {
         switch prefix {
         case "bone", "body":
             guard let partName = rest.first else { return nil }
+            if let limb = Self.limbNames[partName] {
+                // A whole limb needs to know which side it is on.
+                guard rest.count > 1, let s = side(rest[1]) else { return nil }
+                return LayerName(role: .limb(limb, s), flags: flags, original: label)
+            }
             guard let bone = BodyBone.allCases.first(where: { normalise($0.rawValue) == partName }) ?? Self.boneAliases[partName] else { return nil }
             let s = rest.count > 1 ? side(rest[1]) : nil
             return LayerName(role: .bone(bone, bone.isSided ? s : nil), flags: flags, original: label)
@@ -142,8 +155,11 @@ public struct LayerName: Sendable, Equatable {
     }
 
     static let boneAliases: [String: BodyBone] = [
-        "body": .torso, "chest": .torso, "spine": .torso, "pelvis": .hips, "arm": .upperArm, "upperarm": .upperArm,
-        "lowerarm": .forearm, "leg": .thigh, "upperleg": .thigh, "lowerleg": .shin, "calf": .shin, "shoulder": .shoulders, "hip": .hips,
+        "body": .torso, "chest": .torso, "spine": .torso, "pelvis": .hips, "upperarm": .upperArm,
+        "lowerarm": .forearm, "upperleg": .thigh, "lowerleg": .shin, "calf": .shin, "shoulder": .shoulders, "hip": .hips,
+    ]
+    static let limbNames: [String: Limb] = [
+        "arm": .arm, "wholearm": .arm, "fullarm": .arm, "leg": .leg, "wholeleg": .leg, "fullleg": .leg,
     ]
     static let faceAliases: [String: FacePart] = [
         "lefteyebrow": .leftBrow, "righteyebrow": .rightBrow, "lips": .mouth, "chin": .jaw, "contour": .jaw, "eyel": .leftEye, "eyer": .rightEye,
