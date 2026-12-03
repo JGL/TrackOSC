@@ -468,6 +468,11 @@ and recording too.
 
 ### TrackOSC Recorder
 
+<p align="center">
+  <img src="Images/screenshot-mac-recorder.png" width="90%" alt="TrackOSC Recorder on macOS playing a recording: a transport strip with play, stop, scrubber and time over the stage, next to the Record tab with its start button, record-on-launch option and folder choice">
+</p>
+<p align="center"><em>TrackOSC Recorder playing a .trackosc file back to the receiver on port 9527 while itself listening on 9528.</em></p>
+
 Records the incoming stream to a `.trackosc` file and plays one back to any
 host and port. Recording is a tap on the raw datagrams, so the file holds
 every message exactly as sent – including anything this version doesn't
@@ -484,6 +489,11 @@ minute of a real scene once and every other app – and every receiver
 example – can be developed on the train.
 
 ### TrackOSC Speaker
+
+<p align="center">
+  <img src="Images/screenshot-mac-speaker.png" width="90%" alt="TrackOSC Speaker on macOS: the sentence being spoken, in large type with the current words highlighted, next to a panel of narration settings – which messages to narrate, the summary interval and detail level">
+</p>
+<p align="center"><em>TrackOSC Speaker reading the stream aloud: what is being said, large enough to read across a room, with the spoken words highlighted.</em></p>
 
 Narrates the stream with `AVSpeechSynthesizer`. Events are debounced so a
 flickering detector doesn't produce a flickering commentary: a count has
@@ -505,6 +515,11 @@ Settings → Accessibility → Spoken Content. **Transcript** shows what was
 said and can append it to a text file.
 
 ### TrackOSC Router
+
+<p align="center">
+  <img src="Images/screenshot-mac-router.png" width="90%" alt="TrackOSC Router on macOS: a grid of rule LEDs above an activity feed showing MIDI notes, control changes and HTTP requests firing, next to the rule list and the editor for one rule">
+</p>
+<p align="center"><em>TrackOSC Router turning appearances into MIDI notes, the nose position into a control change, recognised text into a log line and hand counts into HTTP requests.</em></p>
 
 Rules turn the stream into actions. A rule is a **trigger** – a message
 kind appearing, leaving or changing count; a value rising above or falling
@@ -574,7 +589,17 @@ restarted. To try it without VTube Studio, `cd VTubeCore && swift run
 vts-mock --port 8011` is a stand-in that prints what it receives (set the
 tab's port to match).
 
+<p align="center">
+  <img src="Images/screenshot-mac-router-vtube.png" width="70%" alt="TrackOSC Router's VTube Studio tab: connected, with a table of TrackOSC parameters such as TrackOSCPresence and TrackOSCNoseX, each with a green dot and the value being sent, and an editor for the selected row with its source, ranges, smoothing and weight">
+</p>
+<p align="center"><em>TrackOSC Router's VTube Studio tab, streaming tracking values as custom parameters (here to the bundled stand-in, <code>vts-mock</code>).</em></p>
+
 ### TrackOSC Colours
+
+<p align="center">
+  <img src="Images/screenshot-mac-colours.png" width="90%" alt="TrackOSC Colours on macOS: a glowing skeleton in the Body Hue mode fills the stage, next to the Look panel with the mode picker, three parameter sliders and a grid of twelve palettes">
+</p>
+<p align="center"><em>TrackOSC Colours in its Body Hue mode, with the mode, parameters and palette controls beside the stage.</em></p>
 
 Colour driven by people. Every frame the receiver's latest messages become
 a *tracking scene* – people with stable identities and smoothed joints in
@@ -591,6 +616,11 @@ Sweep**. Each has three parameters; twelve palettes are built in and any
 can be edited; nine preset slots save mode, parameters and palette
 together. When nobody has been tracked for a while a synthetic figure
 wanders through so the wall never goes dead (Display → Attract after).
+
+<p align="center">
+  <img src="Images/screenshot-mac-colours-modes.png" width="90%" alt="A contact sheet of the fourteen TrackOSC Colours modes rendered from the same synthetic figure: aurora, body hue, checkers, face mood, hand glow, heat map, joint stops, kaleido, memory wash, metaballs, palette sweep, rings, stripes and voronoi">
+</p>
+<p align="center"><em>All fourteen Colours modes from one synthetic figure (the app's own build check renders this).</em></p>
 
 Every mode uses whatever is arriving: cats and dogs from **Animal Pose**
 are tracked and drawn exactly like people (their own colours); with Hand
@@ -620,6 +650,11 @@ open -a "TrackOSC Colours" --args --snapshot-dir ~/Downloads/colours-check
 
 ### TrackOSC Particles
 
+<p align="center">
+  <img src="Images/screenshot-mac-particles-modes.png" width="90%" alt="A contact sheet of the twelve TrackOSC Particles modes rendered from the same synthetic figure: attract, constellation, flow field, ghost parade, hand fountains, long exposure, orbit, particle body, rain and snow, repel, skeleton fire and sparks">
+</p>
+<p align="center"><em>The twelve Particles modes (Sparks is empty here because the synthetic figure never moves fast).</em></p>
+
 The same tracking scene, drawn as particles simulated on the CPU and
 rendered as additive sprites over a fading background (the *Trails*
 parameter is how much of the last frame survives). Twelve modes: **Attract**
@@ -636,6 +671,11 @@ its own; palettes, presets, keys, recording and the `--snapshot-dir` check
 are the same as Colours. Cats, dogs, hands and faces take part everywhere.
 
 ### TrackOSC Text
+
+<p align="center">
+  <img src="Images/screenshot-mac-text-modes.png" width="90%" alt="A contact sheet of the ten TrackOSC Text modes rendered from the same synthetic figure and two synthetic texts: along contour, along skeleton, box labels, letter rain, marquee, orbit, physics letters, scatter, typewriter and word cloud">
+</p>
+<p align="center"><em>The ten Text modes.</em></p>
 
 Kinetic typography. The words come from three places: text the sender
 reads (`/texts/arr`), codes it scans (`/barcodes/arr`), both kept for half a
@@ -656,6 +696,11 @@ words along their spines, legs, ears and tails, marquee rows and outlines
 just like people.
 
 ### TrackOSC Synth
+
+<p align="center">
+  <img src="Images/screenshot-mac-synth.png" width="90%" alt="Four views of the TrackOSC Synth window with the synthetic figure on its black stage: the bass and mix knobs, the drum knobs, the sixteen-step sequencer grid, and the mapping table with live source readouts">
+</p>
+<p align="center"><em>TrackOSC Synth: bass and mix, drums, steps and mappings, with the step ring, level glow and drum flashes on the stage.</em></p>
 
 A synth and drum machine in the spirit of the Roland 303, 606 and 808,
 played by whoever the sender is tracking. The **bass** is a saw or pulse
@@ -692,6 +737,11 @@ package (`cd SynthCore && swift test` renders it offline: no NaNs, filter
 stability at full resonance, PolyBLEP aliasing, sequencer timing).
 
 ### TrackOSC Costumes
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes.png" width="90%" alt="Three views of the TrackOSC Costumes window with the synthetic figure wearing the bundled robot, skeleton and Template costumes, with the library, the layer inspector and the display settings beside the stage">
+</p>
+<p align="center"><em>TrackOSC Costumes: the bundled robot, skeleton and Template on the same tracked figure.</em></p>
 
 Cut-out puppetry: a costume is one SVG file whose layers are named after
 the parts they dress, and the app places each layer on the tracked person
@@ -734,6 +784,11 @@ the width holds through a right angle. `.stretch`, `.fixed`, `.noflip`,
 it. (`bone:arm` and `bone:leg` were undocumented aliases of the upper arm
 and thigh before v1.10.)
 
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-bending.png" width="90%" alt="Three views of the TrackOSC Costumes window: the striped Noodle costume whose arms and legs bend as single pieces, the Pose Animator-format character Blob with its arms raised and its mouth open, and Blob again with the tracked skeleton and the derived face points drawn over it">
+</p>
+<p align="center"><em>Bending: Noodle's whole limbs, and Blob, a character in Pose Animator's format (right: with the skeleton and derived face points shown).</em></p>
+
 **Physics.** Add `.dangle` to a layer's name and it hangs from the first
 point of its `pivot` line and swings: `head.dangle` for hair, a plait or
 an earring, `bone:torso.dangle` for a scarf or a tail. It rides on the
@@ -756,6 +811,11 @@ steps a second whatever the frame rate, so it behaves the same on any
 Mac and in recordings. One limit: a cape on a chain swings and is pushed
 by arms, but does not drape like cloth. The bundled **bobble** shows all
 of it.
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-physics.png" width="90%" alt="Three views of the TrackOSC Costumes window with the Bobble costume: plaits and a scarf swinging as the figure moves, a hat bobble, snow falling behind and a ball on the floor; the third view shows the body's collision shapes and the chains' points drawn over it">
+</p>
+<p align="center"><em>Physics: Bobble's plaits and scarf dangle, the hat's bobble springs, snow falls and a ball bounces (right: collision shapes and chain points shown with K).</em></p>
 
 **Pose Animator characters.** SVGs made for Google's
 [Pose Animator](https://github.com/yemount/pose-animator) open unchanged:
@@ -805,7 +865,22 @@ costume-examples --character <folder>`. What it does not do: the face
 does not move (the head turns as a whole), and there are no dangling
 parts on a drawing.
 
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-characters.png" width="90%" alt="The TrackOSC Costumes window with three tracked figures each wearing Doodle, a character made from a drawing: one with both arms straight up, one with arms by its sides, one with arms raised and legs apart; the inspector lists the parts of its mesh and the milliseconds spent bending and drawing it">
+</p>
+<p align="center"><em>Characters from drawings: three people wearing Doodle, an Animated Drawings character bent as one mesh.</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-maker.png" width="70%" alt="The New Character from Drawing window: the drawing with the figure lit up through its mask and sixteen labelled joint handles joined by bones, beside the four steps: the drawing, the mask, the joints and wearing it">
+</p>
+<p align="center"><em>New Character from Drawing: the mask lit up, the sixteen joints as handles, and the four steps.</em></p>
+
 ### TrackOSC 3D Costumes
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes3d.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with the test sender's walking 3D figure wearing the mannequin, the blocks and the rigged Blocky model on a floor grid, with the library, the display settings and the rig inspector beside the stage">
+</p>
+<p align="center"><em>TrackOSC 3D Costumes: the mannequin, the blocks and the rigged Blocky model on the same 3D pose.</em></p>
 
 The 3D sibling of Costumes, for `/poses3d/arr` (turn on **3D Body** on
 the sender). Three ways to dress the pose. A **rigged model** (`.usdz`,

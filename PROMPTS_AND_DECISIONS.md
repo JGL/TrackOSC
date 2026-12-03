@@ -1252,6 +1252,17 @@ his Mac for the real check.
   appearing in its lists, an avatar following, revoking there), and the
   rules-file change inside the app (the reading is tested in the
   package; the app's own container is closed to the test shell).
+- Joel tried it with VTube Studio itself the same day: "VTuber works
+  great!"
+- **README**, asked for with that verdict: "please ensure that the
+  individual descriptions of the reciever macOS apps have screenshots next
+  to their descriptions … fine to reuse the ones used further up". Each
+  Mac receiver app's section under "Using it" (Recorder, Speaker, Router,
+  Colours, Particles, Text, Synth, Costumes, 3D Costumes) now opens with
+  its screenshot, and the Router's VTube Studio tab, the Colours contact
+  sheet and the Costumes pictures of bending, physics, characters and the
+  maker sit beside the paragraphs that describe them. They are the same
+  files as in the gallery at the top, which stays.
 - Versions to 1.13.0 (build 18); no sender change, so no App Store upload.
 
 ## Verification record (2026-07-28)
