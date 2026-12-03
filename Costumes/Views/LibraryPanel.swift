@@ -49,7 +49,7 @@ struct LibraryPanel: View {
                 Picker("People", selection: $store.assignment) {
                     ForEach(CostumeAssignment.allCases) { Text($0.label).tag($0) }
                 }
-                Text("Keys: [ and ] change costume, 1\u{2013}9 pick one, M mirror, K skeleton, V record, R reload.")
+                Text("Keys: [ and ] change costume, 1\u{2013}9 pick one, M mirror, K skeleton, V record, R reload, P drop props.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .controlSize(.small)

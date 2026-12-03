@@ -80,6 +80,14 @@ public struct Rig {
     private struct LimbState { var joints: [CGPoint]; var scale: CGFloat; var mirror: CGFloat }
     private var lastLimbs: [Int: LimbState] = [:]
 
+    /// Sliders for dangling and springy attachments.
+    public var physics = PhysicsSettings()
+    private var chains: [Int: DangleChain] = [:]
+    private var springs: [Int: SpringFollower] = [:]
+    private var attachmentSigns: [Int: Bool] = [:]
+    /// Chain points from the last solve (for a debug overlay).
+    public private(set) var chainNodes: [[CGPoint]] = []
+
     public init() {}
 
     public private(set) var isFacingAway: Bool {
@@ -91,13 +99,20 @@ public struct Rig {
         opacities.removeAll()
         lastTransforms.removeAll()
         lastLimbs.removeAll()
+        chains.removeAll()
+        springs.removeAll()
+        attachmentSigns.removeAll()
         facingAway = false
         hasFigureScale = false
     }
 
     // MARK: - Solve
 
-    public mutating func solve(costume: Costume, input: RigInput, deltaTime: CGFloat) -> [LayerPlacement] {
+    /// - Parameters:
+    ///   - colliders: the wearer's body as collision shapes (dangling parts are pushed out of them).
+    ///   - pixelsPerMetre: the stage's scale for gravity; nil takes a default.
+    public mutating func solve(costume: Costume, input: RigInput, deltaTime: CGFloat,
+                               colliders: [Collider] = [], pixelsPerMetre: CGFloat? = nil) -> [LayerPlacement] {
         let joints = input.body
         let seen = input.bodyVisible
         func joint(_ i: Int) -> CGPoint? { seen.indices.contains(i) && seen[i] ? joints[i] : nil }
@@ -128,15 +143,37 @@ public struct Rig {
             if dx > facingThreshold { facingAway = false } else if dx < -facingThreshold { facingAway = true }
         }
 
+        // Side-to-side targets (the ear line, shoulders, hips, face features) are found from the wearer's left to
+        // their right. Art reads left to right on screen, so on an unmirrored stage, where the wearer's left is on
+        // the right, the ends are swapped; otherwise those layers would be placed upside down.
+        let isMirrored = mirrored
+        func sideways(_ segment: (CGPoint, CGPoint)?) -> (CGPoint, CGPoint)? {
+            guard let segment else { return nil }
+            return isMirrored ? segment : (segment.1, segment.0)
+        }
+
         // Head frame: centre and the ear line (or eyes, or nose with a default width).
-        let headTarget = headSegment(joints: joints, seen: seen, face: input.face)
+        let headTarget = sideways(headSegment(joints: joints, seen: seen, face: input.face))
 
         var placements: [LayerPlacement] = []
         placements.reserveCapacity(costume.layers.count)
+        // Attachments are placed after everything else, from the layer they ride on: (index here, attachment, parent's layer id or nil for itself).
+        var attachments: [(index: Int, layer: CostumeLayer, parent: Int?)] = []
+        chainNodes.removeAll(keepingCapacity: true)
         for layer in costume.layers {
             if case .limb(let limb, let side) = layer.name.role {
                 placements.append(placeLimb(layer, limb, side, joint: joint, deltaTime: deltaTime))
                 continue
+            }
+            if case .prop = layer.name.role { continue }
+            if layer.name.isAttachment {
+                if let parent = costume.mainLayer(layer.name.role) {
+                    attachments.append((placements.count, layer, parent.id))
+                    placements.append(LayerPlacement(layerID: layer.id, transform: .identity, opacity: 0))
+                    continue
+                }
+                // Nothing to ride on: it is placed like any layer of its role, then made physical below.
+                attachments.append((placements.count, layer, nil))
             }
             var target: (CGPoint, CGPoint)?
             var mode = Mode.uniform
@@ -150,17 +187,18 @@ public struct Rig {
             case .bone(let bone, let side):
                 horizontal = bone.defaultAxisIsHorizontal
                 target = boneSegment(bone, side, joint: joint, mid: mid)
+                if horizontal { target = sideways(target) }
             case .head:
                 horizontal = true
                 target = headTarget
             case .face(let part):
                 horizontal = true
-                if let face = input.face, face.landmarks.count >= 76, let seg = faceSegment(part, face: face) {
+                if let face = input.face, face.landmarks.count >= 76, let seg = sideways(faceSegment(part, face: face)) {
                     target = seg
                     if part == .mouth { perpendicularScale = 1 + face.mouthOpenness * 1.2 }
                 } else {
                     // No landmarks: follow the head as a group, keeping the art's placement relative to the head layer.
-                    if let head = costume.layers(with: .head).first, let headTarget {
+                    if let head = costume.mainLayer(.head), let headTarget {
                         let (a0, a1) = head.axis(horizontal: true)
                         let t = Self.transform(from: (a0, a1), to: headTarget, mode: .uniform, perpendicular: nil, mirror: facingAway && !layer.name.flags.contains(.noflip))
                         placements.append(place(layer, transform: t, visible: true, deltaTime: deltaTime))
@@ -175,7 +213,7 @@ public struct Rig {
                     target = seg
                     mode = .fixed
                 }
-            case .guide, .pivot, .limb:
+            case .guide, .pivot, .limb, .prop:
                 continue
             }
 
@@ -204,7 +242,74 @@ public struct Rig {
             let t = Self.transform(from: axis, to: target, mode: mode, perpendicular: perpendicular, fixedScale: figureScale, mirror: mirror)
             placements.append(place(layer, transform: t, visible: true, deltaTime: deltaTime))
         }
+
+        let ppm = pixelsPerMetre ?? 400
+        for (index, layer, parentID) in attachments {
+            let carrier = parentID.flatMap { id in placements.first { $0.layerID == id } } ?? placements[index]
+            placements[index] = placeAttachment(layer, on: carrier, deltaTime: deltaTime, colliders: colliders, pixelsPerMetre: ppm)
+        }
         return placements
+    }
+
+    /// An attachment takes its carrier's transform and opacity; a springy one then lags behind it, a dangling one hangs from it.
+    private mutating func placeAttachment(_ layer: CostumeLayer, on carrier: LayerPlacement, deltaTime: CGFloat,
+                                          colliders: [Collider], pixelsPerMetre: CGFloat) -> LayerPlacement {
+        let flags = layer.name.flags
+        let t = carrier.transform
+        let hiddenByFacing = (flags.contains(.front) && facingAway) || (flags.contains(.back) && !facingAway)
+        var placement = LayerPlacement(layerID: layer.id, transform: t, opacity: hiddenByFacing ? 0 : carrier.opacity)
+        let determinant = t.a * t.d - t.b * t.c
+        let reflected = determinant < 0
+        // Out of sight, or turned over: start again from the drawn shape next time.
+        if !placement.isVisible || attachmentSigns[layer.id].map({ $0 != reflected }) ?? false {
+            chains[layer.id] = nil
+            springs[layer.id] = nil
+        }
+        attachmentSigns[layer.id] = reflected
+        guard placement.isVisible, physics.isEnabled, !flags.isDisjoint(with: [.dangle, .spring]) else { return placement }
+        let scale = sqrt(abs(determinant))
+        let jumpLimit = 0.25 * pixelsPerMetre
+
+        if flags.contains(.dangle), let skin = layer.dangle {
+            let targets = skin.nodes.map { $0.applying(t) }
+            let lengths = skin.lengths.map { $0 * scale }
+            let segment = lengths.min() ?? 1
+            let nodeRadius = min(max(skin.halfWidth * scale, 2), max(2, 0.5 * segment))
+            let own = Collider.parts(for: layer.name.role)
+            let obstacles = flags.contains(.nocollide) ? [] : colliders.filter { !own.contains($0.part) }
+            var chain = chains[layer.id] ?? DangleChain()
+            let nodes = chain.step(targets: targets, lengths: lengths, nodeRadius: nodeRadius, deltaTime: deltaTime, settings: physics,
+                                   tuning: layer.name.tuning, pixelsPerMetre: pixelsPerMetre, colliders: obstacles, jumpLimit: jumpLimit)
+            chains[layer.id] = chain
+            chainNodes.append(nodes)
+            let pose = SkinPose(bones: ChainBinder.bones(nodes), scale: scale, mirror: reflected ? -1 : 1)
+            placement.deformed = skin.shapes.map { $0.deform(pose, strokeScale: scale) }
+            return placement
+        }
+
+        // Springy: with a pivot the tip swings about the root; without one the whole part shifts a little.
+        var spring = springs[layer.id] ?? SpringFollower()
+        if let (root, tip) = layer.pivot {
+            let liveRoot = root.applying(t), restTip = tip.applying(t)
+            let simulated = spring.step(target: restTip, deltaTime: deltaTime, settings: physics, tuning: layer.name.tuning, jumpLimit: jumpLimit)
+            let length = flags.contains(.stretch) ? distance(liveRoot, simulated) : distance(liveRoot, restTip)
+            let d = distance(liveRoot, simulated)
+            if d > 1e-6, length > 1e-6 {
+                let newTip = CGPoint(x: liveRoot.x + (simulated.x - liveRoot.x) / d * length, y: liveRoot.y + (simulated.y - liveRoot.y) / d * length)
+                placement.transform = Self.transform(from: (root, tip), to: (liveRoot, newTip), mode: .uniform,
+                                                     perpendicular: scale, mirror: reflected)
+            }
+        } else {
+            let centre = CGPoint(x: layer.boundingBox.midX, y: layer.boundingBox.midY).applying(t)
+            let simulated = spring.step(target: centre, deltaTime: deltaTime, settings: physics, tuning: layer.name.tuning, jumpLimit: jumpLimit)
+            var dx = simulated.x - centre.x, dy = simulated.y - centre.y
+            let limit = 0.3 * hypot(layer.boundingBox.width, layer.boundingBox.height) * scale
+            let d = hypot(dx, dy)
+            if d > limit, d > 1e-9 { dx *= limit / d; dy *= limit / d }
+            placement.transform = t.concatenating(CGAffineTransform(translationX: dx, y: dy))
+        }
+        springs[layer.id] = spring
+        return placement
     }
 
     private mutating func place(_ layer: CostumeLayer, transform: CGAffineTransform, visible: Bool, deltaTime: CGFloat) -> LayerPlacement {
@@ -265,7 +370,7 @@ public struct Rig {
 
     private func artTorsoLength(_ costume: Costume) -> CGFloat? {
         if let g = costume.guides["torso"] { return max(1, distance(g.0, g.1)) }
-        if let torso = costume.layers(with: .bone(.torso, nil)).first {
+        if let torso = costume.mainLayer(.bone(.torso, nil)) {
             let a = torso.axis(horizontal: false)
             return max(1, distance(a.0, a.1))
         }

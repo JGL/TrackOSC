@@ -15,6 +15,10 @@
   bone:arm:left / bone:leg:right   a WHOLE limb as one piece that bends
                             at the elbow or knee (three-point pivot:
                             root, joint, tip); see noodle.svg
+  <role>.dangle / .spring / .attach   ride on the plain layer of that
+                            role and swing, spring or just sit; and
+  prop:<name>               a loose object that falls and bounces; see
+                            bobble.svg
   head                      spans the ears
   face:<part>               leftEye, rightEye, leftBrow, rightBrow, nose,
                             mouth, jaw, face – on Face Landmarks, else
