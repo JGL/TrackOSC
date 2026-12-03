@@ -41,6 +41,12 @@ struct StageFrame: @unchecked Sendable {
     var scenery: [([SVGShape], CGAffineTransform)] = []
     /// Debug overlay: points a character's rig derived (face points), coloured by side.
     var debugPoints: [DebugPoint] = []
+    /// Loose props, drawn under and over the people.
+    var propsBehind: [DrawItem] = []
+    var propsFront: [DrawItem] = []
+    /// Debug overlay: the bodies as collision shapes, and the points of dangling chains.
+    var debugColliders: [Collider] = []
+    var debugChains: [[CGPoint]] = []
     var size = CGSize(width: 1280, height: 720)
     var frameRect = CGRect.zero
     var isAttract = false
@@ -62,6 +68,8 @@ final class CostumesStore {
     var fadeSeconds: Double { didSet { UserDefaults.standard.set(fadeSeconds, forKey: "fadeSeconds") } }
     var attractDelay: Double { didSet { UserDefaults.standard.set(attractDelay, forKey: "attractDelay"); builder.attractDelay = Float(attractDelay) } }
     var showSkeleton: Bool { didSet { UserDefaults.standard.set(showSkeleton, forKey: "showSkeleton") } }
+    /// Sliders for everything that dangles, springs or bounces.
+    var physics: PhysicsSettings { didSet { Self.store(physics) } }
 
     private(set) var selectedID: String?
     private(set) var puppet: Puppet?
@@ -77,6 +85,8 @@ final class CostumesStore {
     private var rigs: [Int: PuppetRig] = [:]
     private var assignments: [Int: String] = [:]
     private var loaded: [String: Puppet] = [:]
+    /// One world of loose props per costume in use (by costume name).
+    private var propWorlds: [String: PropWorld] = [:]
     private var cycleIndex = 0
     private var keyMonitor: Any?
     private var tickTask: Task<Void, Never>?
@@ -90,6 +100,7 @@ final class CostumesStore {
         fadeSeconds = UserDefaults.standard.object(forKey: "fadeSeconds") as? Double ?? 0.3
         attractDelay = UserDefaults.standard.object(forKey: "attractDelay") as? Double ?? 20
         showSkeleton = UserDefaults.standard.bool(forKey: "showSkeleton")
+        physics = Self.storedPhysics()
         builder.mirror = mirror
         builder.smoothing = smoothing
         builder.attractDelay = Float(attractDelay)
@@ -126,9 +137,40 @@ final class CostumesStore {
         select(library.entries[(current + step + library.entries.count) % library.entries.count])
     }
 
+    /// Put every loose prop back where it was drawn.
+    func dropProps() {
+        let bounds = CGRect(origin: .zero, size: viewSize)
+        for key in propWorlds.keys { propWorlds[key]?.drop(bounds: bounds) }
+    }
+
+    private static func storedPhysics() -> PhysicsSettings {
+        let d = UserDefaults.standard
+        var p = PhysicsSettings()
+        p.isEnabled = d.object(forKey: "physicsEnabled") as? Bool ?? p.isEnabled
+        p.gravity = (d.object(forKey: "physicsGravity") as? Double).map { CGFloat($0) } ?? p.gravity
+        p.stiffness = (d.object(forKey: "physicsStiffness") as? Double).map { CGFloat($0) } ?? p.stiffness
+        p.damping = (d.object(forKey: "physicsDamping") as? Double).map { CGFloat($0) } ?? p.damping
+        p.bounce = (d.object(forKey: "physicsBounce") as? Double).map { CGFloat($0) } ?? p.bounce
+        p.collideWithBodies = d.object(forKey: "physicsCollide") as? Bool ?? p.collideWithBodies
+        p.stageEdges = d.object(forKey: "physicsEdges") as? Bool ?? p.stageEdges
+        return p
+    }
+
+    private static func store(_ p: PhysicsSettings) {
+        let d = UserDefaults.standard
+        d.set(p.isEnabled, forKey: "physicsEnabled")
+        d.set(Double(p.gravity), forKey: "physicsGravity")
+        d.set(Double(p.stiffness), forKey: "physicsStiffness")
+        d.set(Double(p.damping), forKey: "physicsDamping")
+        d.set(Double(p.bounce), forKey: "physicsBounce")
+        d.set(p.collideWithBodies, forKey: "physicsCollide")
+        d.set(p.stageEdges, forKey: "physicsEdges")
+    }
+
     func reload() {
         loaded.removeAll()
         rigs.removeAll()
+        propWorlds.removeAll()
         guard let entry = selectedEntry else { puppet = nil; return }
         if let c = library.load(entry) {
             puppet = c
@@ -202,14 +244,25 @@ final class CostumesStore {
         var seenIDs: Set<Int> = []
         var sceneryDone: Set<String> = []
         let dt = CGFloat(scene.deltaTime)
+        var allColliders: [Collider] = []
+        var scales: [CGFloat] = []
 
         let firstPersonID = scene.persons.map(\.id).min()
+        var wornPuppets: [String: Puppet] = [:]
         func wear(id: Int, input: RigInput) {
             guard let worn = puppet(forPerson: id) else { return }
             var rig = rigs[id] ?? PuppetRig()
             rig.mirrored = mirror
             rig.fadeSeconds = CGFloat(fadeSeconds)
+            rig.physics = physics
             let solved = rig.solve(worn, input: input, deltaTime: dt)
+            allColliders += solved.colliders
+            if let ppm = solved.pixelsPerMetre { scales.append(ppm) }
+            wornPuppets[worn.name] = worn
+            if showSkeleton {
+                next.debugColliders += solved.colliders
+                next.debugChains += solved.chainNodes
+            }
             rigs[id] = rig
             seenIDs.insert(id)
             if id == firstPersonID || firstPersonID == nil {
@@ -262,6 +315,28 @@ final class CostumesStore {
             next.scenery.append((puppet.sceneryShapes, CostumeRenderer.fit(viewBox: puppet.viewBox, into: CGRect(origin: .zero, size: size))))
         }
         for id in rigs.keys where !seenIDs.contains(id) { rigs[id] = nil; assignments[id] = nil }
+
+        // Loose props: one world per costume in use (the chosen one when nobody is here), shared by everyone.
+        var worn = wornPuppets
+        if worn.isEmpty, let puppet { worn[puppet.name] = puppet }
+        let stage = CGRect(origin: .zero, size: size)
+        let pixelsPerMetre = scales.isEmpty ? size.height / 2.2 : scales.reduce(0, +) / CGFloat(scales.count)
+        for (name, candidate) in worn {
+            guard case .layered(let costume) = candidate, costume.hasProps else { continue }
+            let base = CostumeRenderer.fit(viewBox: costume.document.viewBox, into: stage)
+            var world = propWorlds[name] ?? {
+                var fresh = PropWorld()
+                fresh.load(costume, base: base, bounds: stage)
+                return fresh
+            }()
+            world.rebase(base)
+            world.step(deltaTime: dt, colliders: allColliders, bounds: stage, settings: physics, pixelsPerMetre: pixelsPerMetre)
+            let items = world.items()
+            next.propsBehind += items.behind
+            next.propsFront += items.front
+            propWorlds[name] = world
+        }
+        for name in propWorlds.keys where worn[name] == nil { propWorlds[name] = nil }
         if !persons.isEmpty { liveLayers = live } else if scene.hands.isEmpty && scene.faces.isEmpty { liveLayers = [] } else { liveLayers = live }
         frame = next
 
@@ -283,8 +358,31 @@ final class CostumesStore {
         for (shapes, base) in frame.scenery {
             CostumeRenderer.drawScenery(shapes, base: base, in: context)
         }
+        CostumeRenderer.draw(frame.propsBehind, in: context)
         for wearer in frame.wearers {
             CostumeRenderer.draw(wearer.items, in: context)
+        }
+        CostumeRenderer.draw(frame.propsFront, in: context)
+        // Debug: collision shapes in amber, chain points in white.
+        if !frame.debugColliders.isEmpty || !frame.debugChains.isEmpty {
+            context.saveGState()
+            context.setLineCap(.round)
+            context.setStrokeColor(CGColor(srgbRed: 1, green: 0.7, blue: 0.1, alpha: 0.25))
+            for collider in frame.debugColliders {
+                context.setLineWidth(collider.radius * 2)
+                context.move(to: collider.a)
+                context.addLine(to: CGPoint(x: collider.b.x + 0.01, y: collider.b.y))
+                context.strokePath()
+            }
+            context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.9))
+            context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.6))
+            context.setLineWidth(1)
+            for chain in frame.debugChains where !chain.isEmpty {
+                context.addLines(between: chain)
+                context.strokePath()
+                for node in chain { context.fillEllipse(in: CGRect(x: node.x - 2, y: node.y - 2, width: 4, height: 4)) }
+            }
+            context.restoreGState()
         }
         if !frame.skeleton.isEmpty {
             context.saveGState()
@@ -328,6 +426,7 @@ final class CostumesStore {
             case "k": showSkeleton.toggle()
             case "v": toggleRecording()
             case "r": reload()
+            case "p": dropProps()
             case "1", "2", "3", "4", "5", "6", "7", "8", "9": select(index: Int(chars)! - 1)
             default: return event
             }

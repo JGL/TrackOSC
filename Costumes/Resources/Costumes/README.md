@@ -23,6 +23,7 @@ where it sits in the drawing, fitted to the stage (scenery).
 | `face:leftEye`, `face:rightEye`, `face:leftBrow`, `face:rightBrow`, `face:nose`, `face:mouth`, `face:jaw`, `face:face` | the Face Landmarks cluster | without landmarks they ride on the head; the mouth opens with the lips |
 | `hand:palm`, `hand:thumb`, `hand:index`, `hand:middle`, `hand:ring`, `hand:pinky` | the Hands detector's joints | add `:1`, `:2` or `:3` for one phalanx and `:left`/`:right` for a side; without hand data they sit at the body's wrist |
 | `guide:torso`, `guide:shoulders` | measured, never drawn | a two-point line: how big the figure is in your drawing |
+| `prop:<name>` | nothing: it is loose | falls, bounces off bodies and the stage edges; see "Things that move by themselves" |
 | `pivot` | inside any layer | a two-point line: the layer's own axis (start → end); three points in a bending limb (root, joint, tip) |
 
 Flags after a dot: `.stretch` (lengthen along the bone, keep the width),
@@ -54,6 +55,39 @@ keeps the art's own length too. `noodle.svg` is an example to copy from.
 A costume can mix both: a rigid `bone:upperArm:left` and
 `bone:forearm:left` pair on one side and a bending `bone:arm:right` on
 the other, if you like.
+
+## Things that move by themselves
+
+Three words after a dot make a layer ride on another and move with some
+life of its own. Each rides on the plain layer of the same name, so draw
+it in place: a plait named `head.dangle` goes where you drew it beside
+the `head` art.
+
+| Name | What it does | Pivot line |
+|---|---|---|
+| `head.dangle`, `bone:torso.dangle`, … | hangs and swings: hair, plaits, scarves, tails, earrings | the chain itself, from where it is fixed to its free end (two or more points) |
+| `head.spring`, `bone:torso.spring`, … | stays put but lags, overshoots and settles: bobbles, bellies, antennae | two points: where it is fixed, then its middle (without one the whole part just shifts a little) |
+| `head.attach`, … | rides along with no movement of its own: a hat, glasses | none |
+
+Loose things are layers named `prop:` and a name of your choosing, such
+as `prop:ball`. A prop starts where you drew it, falls, bounces off
+people's arms and legs and off the stage edges, and rolls. Add `.rain`
+and it falls from the top again and again (leaves, snow, confetti), with
+`.count16` saying how many; `.behind` draws it behind people;
+`.nocollide` lets a prop or a dangling part pass through bodies.
+
+To tune one part, add a word and a whole number (a percentage of the
+app's Physics sliders, so 100 changes nothing): `.stiff40` is floppier,
+`.stiff200` stiffer, `.damp150` settles sooner, `.gravity50` is lighter,
+`.bounce90` bounces a little less than the slider says. `.nodes8` gives a
+chain eight points instead of the number the app would choose. Decimals
+cannot be used because the dot separates words.
+
+A dangling part cannot hang from a bending limb (`bone:arm:left`); hang
+it from `bone:upperArm:left` or `bone:forearm:left` instead. A cape on a
+chain swings and is pushed by arms, but it will not drape like cloth.
+`bobble.svg` has plaits, a scarf, a hat with a bobble, a ball and snow to
+copy from.
 
 ## Pose Animator characters
 

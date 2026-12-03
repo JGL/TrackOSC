@@ -81,7 +81,14 @@ public enum Puppet: @unchecked Sendable {
     public var parts: [PuppetPart] {
         switch self {
         case .layered(let c):
-            return c.layers.map { PuppetPart(id: $0.id, label: $0.label, detail: Self.roleName($0.name.role), hasPivot: $0.pivot != nil) }
+            return c.layers.map { layer in
+                var detail = Self.roleName(layer.name.role)
+                if layer.name.flags.contains(.dangle) { detail += ", dangles" }
+                if layer.name.flags.contains(.spring) { detail += ", springy" }
+                if layer.name.flags.contains(.attach) { detail += ", attached" }
+                if layer.name.flags.contains(.rain) { detail += ", rains" }
+                return PuppetPart(id: layer.id, label: layer.label, detail: detail, hasPivot: layer.pivot != nil)
+            }
         case .poseAnimator(let p):
             return PoseAnimatorSkeleton.Group.allCases.map { group in
                 let count = p.shapes.filter { $0.group == group }.count
@@ -98,6 +105,7 @@ public enum Puppet: @unchecked Sendable {
         case .face(let part): "face \(part.rawValue)"
         case .hand(let part, let phalanx, let side): "hand \(part.rawValue)\(phalanx.map { " \($0)" } ?? "")\(side == .any ? "" : " \(side.rawValue)")"
         case .guide(let g): "guide \(g)"
+        case .prop(let name): name.isEmpty ? "prop" : "prop \(name)"
         case .pivot: "pivot"
         case .scenery: "scenery"
         }
@@ -125,15 +133,23 @@ public struct PuppetFrame: @unchecked Sendable {
     /// Layered costumes: the wearer has their back to the camera. Characters: drawn mirrored.
     public var isFlipped = false
     public var debugPoints: [DebugPoint] = []
+    /// The wearer's body as collision shapes (for props and the debug overlay).
+    public var colliders: [Collider] = []
+    /// Pixels per metre for this wearer (a torso taken as half a metre), once seen.
+    public var pixelsPerMetre: CGFloat?
+    /// Chain points of dangling parts (for the debug overlay).
+    public var chainNodes: [[CGPoint]] = []
 }
 
 /// Per-person solver state for whichever kind of puppet they wear.
 public struct PuppetRig {
     public var fadeSeconds: CGFloat = 0.3 { didSet { rig.fadeSeconds = fadeSeconds; character.fadeSeconds = fadeSeconds } }
     public var mirrored = false { didSet { rig.mirrored = mirrored } }
+    public var physics = PhysicsSettings() { didSet { rig.physics = physics } }
 
     private var rig = Rig()
     private var character = PoseAnimatorRig()
+    private var body = BodyColliders()
 
     public init() {}
 
@@ -144,9 +160,13 @@ public struct PuppetRig {
 
     public mutating func solve(_ puppet: Puppet, input: RigInput, deltaTime: CGFloat) -> PuppetFrame {
         var frame = PuppetFrame()
+        frame.colliders = body.build(input: input, deltaTime: deltaTime)
+        frame.pixelsPerMetre = body.pixelsPerMetre
         switch puppet {
         case .layered(let costume):
-            let placements = rig.solve(costume: costume, input: input, deltaTime: deltaTime)
+            let placements = rig.solve(costume: costume, input: input, deltaTime: deltaTime,
+                                       colliders: frame.colliders, pixelsPerMetre: body.pixelsPerMetre)
+            frame.chainNodes = rig.chainNodes
             let byID = Dictionary(uniqueKeysWithValues: costume.layers.map { ($0.id, $0) })
             for placement in placements where placement.isVisible {
                 guard let layer = byID[placement.layerID], layer.name.role != .scenery else { continue }

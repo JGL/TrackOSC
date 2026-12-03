@@ -22,6 +22,8 @@ public struct CostumeLayer: @unchecked Sendable, Identifiable {
     public var label: String
     /// For whole-limb layers: the art bound to its bending chain.
     public var limb: LimbSkin?
+    /// For `.dangle` layers: the art bound to the chain it hangs on.
+    public var dangle: DangleSkin?
 
     /// The art axis: the pivot, else the box's vertical (top→bottom) or horizontal (left→right) midline.
     public func axis(horizontal: Bool) -> (CGPoint, CGPoint) {
@@ -109,6 +111,11 @@ public struct Costume: @unchecked Sendable {
                         let (skin, notes) = LimbSkin.build(shapes: shapes, boundingBox: box, pivotPoints: pivotPoints, side: side, label: label)
                         layer.limb = skin
                         warnings.append(contentsOf: notes)
+                        if name.isAttachment {
+                            warnings.append("\u{201C}\(label)\u{201D}: a whole limb cannot dangle or spring. Hang things on bone:upperArm, bone:forearm, bone:thigh or bone:shin instead.")
+                        }
+                    } else if name.flags.contains(.dangle) {
+                        layer.dangle = DangleSkin.build(shapes: shapes, boundingBox: box, pivotPoints: pivotPoints, tuning: name.tuning)
                     }
                     layers.append(layer)
                     nextID += 1
@@ -133,12 +140,26 @@ public struct Costume: @unchecked Sendable {
             return node.children.contains { hasNamedDescendant($0) }
         }
         for child in document.root.children { visit(child) }
+        // Attachments ride on the main layer of their role; say so when there is none.
+        for layer in layers where layer.name.isAttachment {
+            if case .limb = layer.name.role { continue }
+            if !layers.contains(where: { $0.name.role == layer.name.role && !$0.name.isAttachment }) {
+                warnings.append("\u{201C}\(layer.label)\u{201D} has no plain layer of the same name to ride on, so it is placed on its own.")
+            }
+        }
         self.layers = layers
         self.guides = guides
         self.warnings = warnings
     }
 
     public func layers(with role: LayerRole) -> [CostumeLayer] { layers.filter { $0.name.role == role } }
+
+    /// The layer of a role that others ride on: the first that is not itself an attachment.
+    public func mainLayer(_ role: LayerRole) -> CostumeLayer? {
+        layers.first { $0.name.role == role && !$0.name.isAttachment }
+    }
+
+    public var hasProps: Bool { layers.contains { if case .prop = $0.name.role { return true } else { return false } } }
 
     /// What the costume can do, for the library and the inspector.
     public var summary: String {
@@ -152,6 +173,10 @@ public struct Costume: @unchecked Sendable {
         if faces > 0 { parts.append("\(faces) face \(faces == 1 ? "part" : "parts")") }
         let hands = layers.filter { if case .hand = $0.name.role { return true } else { return false } }.count
         if hands > 0 { parts.append("\(hands) hand \(hands == 1 ? "part" : "parts")") }
+        let physical = layers.filter { !$0.name.flags.isDisjoint(with: [.dangle, .spring]) }.count
+        if physical > 0 { parts.append("\(physical) swinging or springy") }
+        let props = layers.filter { if case .prop = $0.name.role { return true } else { return false } }.count
+        if props > 0 { parts.append("\(props) loose \(props == 1 ? "prop" : "props")") }
         let scenery = layers.filter { $0.name.role == .scenery }.count
         if scenery > 0 { parts.append("\(scenery) scenery") }
         return parts.isEmpty ? "no rig layers" : parts.joined(separator: ", ")
@@ -218,5 +243,40 @@ public struct LimbSkin: @unchecked Sendable {
             notes.append("\u{201C}\(label)\u{201D} is very detailed (\(pointCount) points after subdividing); it may be slow to bend.")
         }
         return (LimbSkin(rest: rest, shapes: skinned), notes)
+    }
+}
+
+/// A `.dangle` layer's art bound to the chain it hangs on. The chain is
+/// the layer's `pivot` line (first point pinned), or the middle of its
+/// box from top to bottom, resampled into evenly spaced points.
+public struct DangleSkin: @unchecked Sendable {
+    /// Chain points in document space, the pin first.
+    public var nodes: [CGPoint]
+    /// Distances between consecutive points (document space).
+    public var lengths: [CGFloat]
+    public var halfWidth: CGFloat
+    public var shapes: [SkinnedShape]
+
+    static func build(shapes: [SVGShape], boundingBox box: CGRect, pivotPoints: [CGPoint], tuning: LayerTuning) -> DangleSkin {
+        let line = pivotPoints.count >= 2 ? pivotPoints : [CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.midX, y: box.maxY)]
+        var length: CGFloat = 0
+        for i in 1..<line.count { length += hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y) }
+        let spine = ChainBinder.bones(line)
+        let flats = shapes.map { FlatPath($0.path) }
+        var halfWidth: CGFloat = 0
+        for flat in flats {
+            for index in flat.anchors { halfWidth = max(halfWidth, spine.map { $0.distance(to: flat.points[index]) }.min() ?? 0) }
+        }
+        // About one point per half-width of art, between three and twelve, unless the name says.
+        let natural = Int((length / max(halfWidth, length / 12, 1)).rounded())
+        let count = min(max(tuning.nodes ?? natural, 3), 24)
+        let nodes = DangleChain.resample(line, count: tuning.nodes == nil ? min(count, 12) : count)
+        let lengths = zip(nodes, nodes.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
+        let segment = max(lengths.min() ?? 1, 1e-3)
+        let skinned = zip(shapes, flats).map { shape, flat -> SkinnedShape in
+            let bound = ChainBinder.bind(flat, nodes: nodes, maxBlend: segment / 2, minChord: max(1.5, segment / 4))
+            return SkinnedShape(flat: bound.flat, style: shape.style, binding: bound.binding)
+        }
+        return DangleSkin(nodes: nodes, lengths: lengths, halfWidth: halfWidth, shapes: skinned)
     }
 }

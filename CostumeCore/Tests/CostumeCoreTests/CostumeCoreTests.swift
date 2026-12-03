@@ -254,11 +254,22 @@ struct RigTests {
         let ap = try #require(placements.first { $0.layerID == arm.id })
         #expect(near(CGPoint(x: 70, y: 100).applying(ap.transform), input.body[BodyJoint.leftShoulder]))
         #expect(near(CGPoint(x: 70, y: 180).applying(ap.transform), input.body[BodyJoint.leftElbow]))
-        // The head spans the ears.
+        // The head spans the ears, the right way up: on this unmirrored stage the wearer's right ear is on the left.
         let head = try #require(c.layers(with: .head).first)
         let hp = try #require(placements.first { $0.layerID == head.id })
-        #expect(near(CGPoint(x: 60, y: 60).applying(hp.transform), input.body[BodyJoint.leftEar]))
-        #expect(near(CGPoint(x: 140, y: 60).applying(hp.transform), input.body[BodyJoint.rightEar]))
+        #expect(near(CGPoint(x: 60, y: 60).applying(hp.transform), input.body[BodyJoint.rightEar]))
+        #expect(near(CGPoint(x: 140, y: 60).applying(hp.transform), input.body[BodyJoint.leftEar]))
+        #expect(CGPoint(x: 100, y: 20).applying(hp.transform).y < input.body[BodyJoint.leftEar].y)   // the crown is above the ears
+        // On a mirrored stage the same person has their left ear on the left, and the head is upright there too.
+        var mirroredRig = Rig()
+        mirroredRig.mirrored = true
+        var mirroredInput = input
+        mirroredInput.body = input.body.map { CGPoint(x: 1000 - $0.x, y: $0.y) }
+        let mp = try #require(mirroredRig.solve(costume: c, input: mirroredInput, deltaTime: 1).first { $0.layerID == head.id })
+        #expect(!mirroredRig.isFacingAway)
+        #expect(near(CGPoint(x: 60, y: 60).applying(mp.transform), mirroredInput.body[BodyJoint.leftEar]))
+        #expect(CGPoint(x: 100, y: 20).applying(mp.transform).y < mirroredInput.body[BodyJoint.leftEar].y)
+        #expect(mp.transform.a * mp.transform.d - mp.transform.b * mp.transform.c > 0)
         // Facing the camera: no mirroring (positive determinant).
         #expect(hp.transform.a * hp.transform.d - hp.transform.b * hp.transform.c > 0)
         #expect(!rig.isFacingAway)

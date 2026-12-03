@@ -84,8 +84,9 @@ Nine apps plus open receiver examples for eight creative-coding environments:
   Illustrator, Inkscape, Figma or Affinity; three bundled, a folder of your
   own that reloads as you save, several people at once, mirroring when
   someone turns their back, and recording to .mp4. Whole limbs can be
-  drawn as one piece that bends at the elbow or knee, and characters made
-  for Google's Pose Animator open unchanged.
+  drawn as one piece that bends at the elbow or knee, characters made
+  for Google's Pose Animator open unchanged, and hair, scarves, bobbles
+  and loose props swing, spring and bounce.
 - **TrackOSC 3D Costumes** (macOS 15+, RealityKit): dresses the 3D body
   pose in a rigged USDZ model on Apple's motion-capture skeleton (the rig
   ARKit drives, so the Biped Robot and anything made for it works), a
@@ -178,6 +179,11 @@ message rates, camera info, and a live log.</em></p>
   <img src="Images/screenshot-mac-costumes-bending.png" width="90%" alt="Three views of the TrackOSC Costumes window: the striped Noodle costume whose arms and legs bend as single pieces, the Pose Animator-format character Blob with its arms raised and its mouth open, and Blob again with the tracked skeleton and the derived face points drawn over it">
 </p>
 <p align="center"><em>Bending: Noodle's whole limbs, and Blob, a character in Pose Animator's format (right: with the skeleton and derived face points shown).</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes-physics.png" width="90%" alt="Three views of the TrackOSC Costumes window with the Bobble costume: plaits and a scarf swinging as the figure moves, a hat bobble, snow falling behind and a ball on the floor; the third view shows the body's collision shapes and the chains' points drawn over it">
+</p>
+<p align="center"><em>Physics: Bobble's plaits and scarf dangle, the hat's bobble springs, snow falls and a ball bounces (right: collision shapes and chain points shown with K).</em></p>
 
 <p align="center">
   <img src="Images/screenshot-mac-costumes3d.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with the test sender's walking 3D figure wearing the mannequin, the blocks and the rigged Blocky model on a floor grid, with the library, the display settings and the rig inspector beside the stage">
@@ -675,6 +681,29 @@ the width holds through a right angle. `.stretch`, `.fixed`, `.noflip`,
 it. (`bone:arm` and `bone:leg` were undocumented aliases of the upper arm
 and thigh before v1.10.)
 
+**Physics.** Add `.dangle` to a layer's name and it hangs from the first
+point of its `pivot` line and swings: `head.dangle` for hair, a plait or
+an earring, `bone:torso.dangle` for a scarf or a tail. It rides on the
+plain layer of the same name (so it is drawn in place on the head or
+torso art), keeps its shape near the root and flops towards the tip, and
+is pushed aside by the wearer's arms and legs. `.spring` is for things
+that stay attached but lag, overshoot and settle, such as a hat's bobble
+or a belly; with a two-point pivot (where it is fixed, then its middle)
+it swings about the fixed end. `.attach` just rides, with no movement of
+its own. `prop:<name>` is a loose object that falls where it was drawn,
+bounces off everyone's limbs and the stage edges and rolls; `.rain` makes
+it fall from the top again and again (`.count16` flakes), `.behind` draws
+it behind people. Whole numbers in a name tune one part as a percentage
+of the sliders: `.stiff40`, `.damp150`, `.gravity50`, `.bounce90`, and
+`.nodes8` sets a chain's points. The **Display** tab has the sliders
+(gravity, stiffness, damping, bounce), switches for collisions and the
+stage edges, and **Drop Props Again** (**P**); **K** also shows the
+body's collision shapes and each chain's points. It runs at a fixed 120
+steps a second whatever the frame rate, so it behaves the same on any
+Mac and in recordings. One limit: a cape on a chain swings and is pushed
+by arms, but does not drape like cloth. The bundled **bobble** shows all
+of it.
+
 **Pose Animator characters.** SVGs made for Google's
 [Pose Animator](https://github.com/yemount/pose-animator) open unchanged:
 a `skeleton` group of named joint circles and an `illustration` group of
@@ -1024,7 +1053,8 @@ Synth/                 macOS synth app (knobs, drums, sequencer grid, mapping ta
 CostumeCore/           Swift package: SVG-subset parser (XMLParser, path grammar, transforms,
                        CSS classes), layer-name grammar, 2D rig (bones, head, face, hands,
                        mirroring, fades), bone skinning (whole limbs that bend), Pose
-                       Animator characters, CoreGraphics renderer, fixture tests
+                       Animator characters, physics (dangling chains, springs, body
+                       colliders, loose props), CoreGraphics renderer, fixture tests
 Costumes/              macOS costumes app (library with folder bookmarks and hot reload,
                        Canvas stage, mp4 recorder, bundled costumes and recipe README)
 Costume3DCore/         Swift package: Apple's 91-joint motion-capture rig table, T-pose rest,

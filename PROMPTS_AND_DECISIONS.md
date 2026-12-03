@@ -965,6 +965,83 @@ Drawings and a VTube Studio output in Router follow).
   samples.
 - Versions to 1.10.0 (build 15); no sender change, so no App Store upload.
 
+## v1.11 – Physics in Costumes (2026-12-03)
+
+Stage 2 of the Costumes plan. Joel tried v1.10 ("All worked great!") and
+merged it; he had asked for "physics simulation in general … so that
+hair, other body parts and costume elements can react more
+realistically", and chose all three kinds: dangling chains, springy
+follow-through and collisions with the body.
+
+- **Authoring is in the layer name**, like everything else. `.dangle`,
+  `.spring` and `.attach` on a role make the layer ride on the *plain*
+  layer of that role (the art is drawn in place on the head or torso), so
+  a dangle's own `pivot` can be its chain rather than an axis. Tuning is a
+  word and a whole number (`.stiff40`, `.damp150`, `.gravity50`,
+  `.bounce90`, `.nodes8`, `.count16`) because flags are split on dots, so
+  decimals cannot be written; the numbers are percentages of the sliders
+  rather than absolute values, so the sliders still move everything.
+  `prop:<name>` is a new role for loose objects; `.rain`, `.behind` and
+  `.nocollide` modify it.
+- **One fixed step.** Everything advances in steps of 1/120 s
+  (`StepClock`, at most eight a frame), with the rigid target moved
+  linearly across a frame's steps, so 120 frames at 1/60 and 60 at 1/30
+  give the same motion to six decimal places and recordings match the
+  stage. No clocks; the only randomness (where rain starts) is a seeded
+  SplitMix64.
+- **Dangling chains** (`DangleChain`): 3 to 12 points resampled along the
+  pivot, Verlet integration with velocity damping, a pull towards the
+  drawn shape that is strong at the root and falls off as (1 − i/n)²
+  (stiffness 0 is a rope), four rounds of distance constraints with the
+  pin fixed, points pushed out of the body's colliders taking the
+  surface's velocity. The art is bent along the chain by stage 1's
+  `ChainBinder`, so hair curves. A pin that jumps more than a quarter of a
+  metre in one frame (a resize, a Mirror toggle), a facing flip or an
+  invisible carrier re-seats the chain.
+- **Springs** (`SpringFollower`): a damped spring on one point, natural
+  frequency 1 to 8 Hz with stiffness and damping ratio 0.1 to 1 with
+  damping (defaults about 3 Hz and 0.37: one visible overshoot). With a
+  two-point pivot the part swings about its fixed end at constant length;
+  without one it shifts, clamped to 30 % of its size.
+- **Colliders** (`BodyColliders`): capsules for upper arms, forearms,
+  thighs and shins, a fat capsule for the torso, circles for the head and
+  hands, sized from the live torso (taken as half a metre, which also
+  sets pixels per metre for gravity), each carrying its ends' velocities
+  so a swinging arm launches a ball. A dangle ignores the collider it
+  hangs on.
+- **Props** (`PropWorld`): circles with spin, one world per costume in
+  use shared by all its wearers and owned by the store; restitution from
+  the Bounce slider with slow contacts made inelastic so things come to
+  rest; a per-step displacement cap against tunnelling; props swap
+  momentum with each other; the world is re-based when the stage is
+  resized so props keep their place in the picture.
+- **Not done, on purpose**: cloth. A cape on one chain swings and is
+  pushed by arms but does not drape; that needs a 2D cloth mesh.
+- **Found and fixed on the way**: with **Mirror off**, side-to-side
+  layers (head, shoulders, hips, face parts) were placed upside down, a
+  bug since v1.8. Their targets run from the wearer's left to their
+  right, which reads left to right on screen only when the stage is
+  mirrored; on an unmirrored stage the ends are now swapped. Mirror on
+  (the default) is unchanged. The hair test caught it: the plait fell
+  upwards.
+- App: a Physics section in the Display tab (on/off, gravity, stiffness,
+  damping, bounce, collide with bodies, stage edges, Drop Props Again),
+  **P** drops props, **K** also draws colliders and chain points, and the
+  frame carries props behind and in front of the wearers so recordings
+  include them. Bundled `bobble.svg` (plaits, scarf, hat and bobble, ball,
+  snow).
+- Verified: 57 CostumeCore tests (18 new: grammar, colliders and their
+  velocities, a floppy chain hanging straight within 1 % and keeping its
+  length, a stiff one keeping its shape, the tip trailing a moving pin,
+  frame-rate independence, draping over a collider, re-seating; a spring
+  overshooting 5 to 60 % and settling within 2 % in two seconds; a ball
+  rebounding to e² of its drop, resting on a limb, being launched by a
+  rising one, never leaving the stage; rain coming round; attachments
+  riding on the main layer, lagging and settling, going rigid with
+  physics off and fading with their carrier), live with
+  `poseiosc-testsend --lively` in both mirror settings.
+- Versions to 1.11.0 (build 16); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for

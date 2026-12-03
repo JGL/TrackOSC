@@ -96,6 +96,16 @@ struct InspectorPanel: View {
 struct DisplayPanel: View {
     @Bindable var store: CostumesStore
 
+    private func physicsSlider(_ title: String, value: Binding<CGFloat>, range: ClosedRange<CGFloat>) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Slider(value: value, in: range)
+                Text(String(format: "%.2f", Double(value.wrappedValue))).font(.caption.monospaced()).frame(width: 36)
+            }
+        }
+        .disabled(!store.physics.isEnabled)
+    }
+
     var body: some View {
         Form {
             Section("Stage") {
@@ -122,6 +132,18 @@ struct DisplayPanel: View {
                         Text(store.attractDelay == 0 ? "never" : "\(Int(store.attractDelay)) s").font(.caption.monospaced()).frame(width: 44)
                     }
                 }
+            }
+            Section("Physics") {
+                Toggle("Hair, tails and props move", isOn: $store.physics.isEnabled)
+                physicsSlider("Gravity", value: $store.physics.gravity, range: 0...2)
+                physicsSlider("Stiffness", value: $store.physics.stiffness, range: 0...1)
+                physicsSlider("Damping", value: $store.physics.damping, range: 0...1)
+                physicsSlider("Bounce", value: $store.physics.bounce, range: 0...1)
+                Toggle("Collide with bodies", isOn: $store.physics.collideWithBodies)
+                Toggle("Props bounce off the stage edges", isOn: $store.physics.stageEdges)
+                Button("Drop Props Again") { store.dropProps() }
+                Text("Applies to layers named .dangle or .spring and to prop: layers. P drops the props again; K shows the collision shapes.")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             Section("Recording") {
                 if store.recorder.isRecording {
