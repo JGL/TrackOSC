@@ -60,6 +60,13 @@ The receiver app listens for OSC messages on a port you choose and displays
 them. It stores nothing beyond the current session's on-screen log, which
 is discarded when the app quits.
 
+TrackOSC Router (macOS) can, only once you switch it on, pass tracking
+values on to VTube Studio through that app's plugin interface: numbers
+such as how far the head is turned or how open the mouth is, sent to the
+address you set, which is this same computer unless you change it. It is
+off by default. The permission token VTube Studio issues is kept in the
+Router's own settings on your Mac.
+
 ## Data collection
 
 None. The apps collect no personal information, no usage analytics, and no

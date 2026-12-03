@@ -3,12 +3,16 @@
 //  TrackOSC Router (macOS)
 //
 //  Rules live as JSON in Application Support; presets are built in and
-//  can be added any time; import/export use the same JSON.
+//  can be added any time; import/export use the same JSON. The file is
+//  read rule by rule: one this version cannot read (written by a newer
+//  version, say) is skipped and the file as it was is kept beside it as
+//  rules.json.bak, because the next save writes only what was read.
 //
 
 import AppKit
 import Foundation
 import UniformTypeIdentifiers
+import VTubeCore
 
 enum RuleStore {
     static let fileURL: URL = {
@@ -18,9 +22,31 @@ enum RuleStore {
         return folder.appendingPathComponent("rules.json")
     }()
 
-    static func load() -> [Rule]? {
+    static var backupURL: URL { fileURL.appendingPathExtension("bak") }
+
+    struct Loaded {
+        var rules: [Rule]
+        /// Rules in the file that this version could not read.
+        var skipped: Int
+        /// The file was there but was not a list of rules at all.
+        var wasUnreadable = false
+    }
+
+    /// Nil when there is no rules file yet.
+    static func load() -> Loaded? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        return try? decoder.decode([Rule].self, from: data)
+        let loaded = read(data)
+        if loaded.skipped > 0 || loaded.wasUnreadable {
+            // Keep what was there: the next save will not have it.
+            try? FileManager.default.removeItem(at: backupURL)
+            try? FileManager.default.copyItem(at: fileURL, to: backupURL)
+        }
+        return loaded
+    }
+
+    static func read(_ data: Data) -> Loaded {
+        guard let lossy = try? LossyArray<Rule>.decode(data) else { return Loaded(rules: [], skipped: 0, wasUnreadable: true) }
+        return Loaded(rules: lossy.elements, skipped: lossy.skipped)
     }
 
     static func save(_ rules: [Rule]) {
@@ -41,7 +67,8 @@ enum RuleStore {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return nil }
-        return try? decoder.decode([Rule].self, from: data)
+        let loaded = read(data)
+        return loaded.wasUnreadable ? nil : loaded.rules
     }
 
     private static let encoder: JSONEncoder = {
@@ -49,7 +76,6 @@ enum RuleStore {
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         return e
     }()
-    private static let decoder = JSONDecoder()
 
     /// Ready-made rules that show each trigger and action.
     static let presets: [Rule] = [
@@ -63,6 +89,7 @@ enum RuleStore {
         Rule(name: "QR code → Shortcut", trigger: .stringMatch(source: ValueSource(kind: .barcodePayload), mode: .contains, pattern: "http", cooldown: 30), action: .shortcut(name: "Open URLs", input: "{text}")),
         Rule(name: "Text HELLO → log", trigger: .stringMatch(source: ValueSource(kind: .recognisedText), mode: .equals, pattern: "HELLO", cooldown: 10), action: .log),
         Rule(name: "Mouth opens → MIDI note", trigger: .threshold(source: ValueSource(kind: .mouthOpenness), value: 0.4, direction: .rise, hysteresis: 0.1), action: .midiNote(channel: 1, note: 72, velocity: 110, durationMs: 150)),
+        Rule(name: "Right hand raised → VTube Studio parameter", trigger: .threshold(source: ValueSource(kind: .rightHandRaised), value: 0.5, direction: .rise, hysteresis: 0), action: .vtubeParameter(name: "TrackOSCTrigger", weight: 1)),
     ]
 
     static let starterRules: [Rule] = [

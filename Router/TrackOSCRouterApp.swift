@@ -3,7 +3,7 @@
 //  TrackOSC Router (macOS)
 //
 //  Turns tracking events and values into MIDI, Shortcuts, key presses and
-//  HTTP requests, by rules.
+//  HTTP requests, by rules, and streams tracking values to VTube Studio.
 //
 
 import SwiftUI

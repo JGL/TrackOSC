@@ -23,7 +23,7 @@ private enum TriggerType: String, CaseIterable, Identifiable {
 }
 
 private enum ActionType: String, CaseIterable, Identifiable {
-    case midiNote, midiCC, shortcut, keyPress, http, log
+    case midiNote, midiCC, shortcut, keyPress, http, vtube, log
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -32,6 +32,7 @@ private enum ActionType: String, CaseIterable, Identifiable {
         case .shortcut: "Run a Shortcut"
         case .keyPress: "Press a key"
         case .http: "HTTP request"
+        case .vtube: "VTube Studio parameter"
         case .log: "Log only"
         }
     }
@@ -60,6 +61,7 @@ private struct Draft: Equatable {
     var keyCode = 49
     var modifiers = KeyModifiers()
     var method = "GET", url = "http://127.0.0.1:8080/?value={value}", body = ""
+    var vtubeName = "TrackOSCTrigger", vtubeWeight = 1.0
 
     init(_ rule: Rule) {
         name = rule.name
@@ -76,6 +78,7 @@ private struct Draft: Equatable {
         case .shortcut(let n, let i): actionType = .shortcut; shortcutName = n; shortcutInput = i
         case .keyPress(let k, let m): actionType = .keyPress; keyCode = k; modifiers = m
         case .http(let m, let u, let b): actionType = .http; method = m; url = u; body = b
+        case .vtubeParameter(let n, let w): actionType = .vtube; vtubeName = n; vtubeWeight = w
         case .log: actionType = .log
         }
     }
@@ -94,6 +97,7 @@ private struct Draft: Equatable {
         case .shortcut: .shortcut(name: shortcutName, input: shortcutInput)
         case .keyPress: .keyPress(keyCode: keyCode, modifiers: modifiers)
         case .http: .http(method: method, url: url, body: body)
+        case .vtube: .vtubeParameter(name: vtubeName, weight: vtubeWeight)
         case .log: .log
         }
         return Rule(id: id, name: name, isEnabled: isEnabled, trigger: trigger, action: action)
@@ -299,6 +303,14 @@ struct RuleEditor: View {
             if draft.method == "POST" {
                 TextField("Body", text: $draft.body, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(2...4)
             }
+        case .vtube:
+            HStack {
+                TextField("Parameter name", text: $draft.vtubeName).textFieldStyle(.roundedBorder)
+                Text("Weight")
+                number("weight", $draft.vtubeWeight)
+            }
+            Text("Sets the parameter to 1 for a second and a half when the rule fires, or to the mapped value while a continuous trigger runs. A name VTube Studio does not have (4 to 32 letters and digits) is created as a TrackOSC parameter from 0 to 1. Connect in the VTube Studio tab.")
+                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         case .log:
             Text("Shows in the activity feed only. Useful for checking a trigger before wiring it up.")
                 .font(.footnote).foregroundStyle(.secondary)

@@ -1162,6 +1162,109 @@ halves: "Open folders and make them in-app".
   `AppIcon.icns` for macOS 15. All eleven Mac apps build with it.
 - Versions to 1.12.0 (build 17); no sender change, so no App Store upload.
 
+## v1.13 – VTube Studio output in Router (2026-12-03)
+
+Stage 4 of the Costumes plan, and the last of the four. Joel merged v1.12
+and said "please start stage 4". He had chosen "VTube Studio bridge",
+living "In TrackOSC Router", and confirmed VTube Studio is installed on
+his Mac for the real check.
+
+- **A bridge, not an importer.** Loading Live2D models ourselves was ruled
+  out at the planning stage by the Cubism SDK's licence (the Core library
+  cannot be redistributed in an open-source app). VTube Studio already
+  loads them and has a public plugin API, so the Router feeds it tracking
+  values and VTube Studio does the rest.
+- **`VTubeCore`**, a local package with no dependencies, so it is tested
+  headless like SynthCore. `VTSMessages` (the envelope and the payloads
+  this app uses, checked against the API's documentation and its
+  `ErrorID.cs`), `VTSClient` (an actor over `URLSessionWebSocketTask`;
+  each request waits for the reply with its ID, so replies in any order
+  reach the right caller; a closed socket fails whatever is waiting),
+  `VTSSession` (connect, authenticate, subscribe to model changes, list
+  parameters, create the missing custom ones, stream; reconnect after 1,
+  2, 4, 8 and then 15 seconds) and `VTSSender`.
+- **Permission is asked for only on a click.** The session is told when
+  it may ask: switching Connect on, or the Authorise button. A refusal, a
+  token revoked while connected (error 8 on the next message) or refused
+  at the door leaves it "denied" and disconnected, without asking again,
+  so VTube Studio never fills with pop-ups. Coming back up with a saved
+  token never asks; changing the host or port reconnects without asking.
+  The token is kept in the app's settings.
+- **One message about every thirtieth of a second, carrying everything.**
+  VTube Studio lets go of a parameter that has not been re-sent for a
+  second, so every live value goes in every message. A value whose source
+  goes quiet is dropped after half a second and the avatar returns to
+  rest; a rule's one-off value is held for a second and a half. Names
+  VTube Studio does not have are left out, because one unknown name has
+  the whole message refused; a refusal for a missing parameter makes the
+  session list them again and recreate its own, at most every five
+  seconds.
+- **Custom parameters by default.** The standard twenty-one rows write
+  `TrackOSC…` parameters that the Router creates, and the user maps them
+  to Live2D parameters inside VTube Studio. That keeps TrackOSC's values
+  separate from VTube Studio's own tracking and makes no assumption about
+  VTube Studio's parameter names: a row that writes one of VTube Studio's
+  own parameters picks it from the list VTube Studio reports at run time,
+  and nothing in the code names them. A parameter of the same name made
+  by VTube Studio or another plugin is used rather than fought over.
+- **New sources**, also usable in rules: body lean and shoulder tilt in
+  degrees (both read across the picture, so they do not flip when the
+  person turns round) and hand openness (fingertips against knuckles from
+  the wrist, so it does not depend on the hand's size in the picture).
+- **A rule action**, "VTube Studio parameter", and an eleventh preset.
+- **Found and fixed on the way** (noted in the plan): `RuleStore.load()`
+  decoded the whole file or nothing, so one rule written by a newer
+  version (this one adds an action and three sources) made an older
+  version show its starter rules and then overwrite the file on the next
+  save. Rules are now read one by one (`LossyArray`), an unreadable one
+  is left out and reported in the feed, and the file as it was is copied
+  to `rules.json.bak` first. The mapping table's file is read the same
+  way.
+- **A mock VTube Studio** (`VTubeMock`, and `swift run vts-mock`): a
+  WebSocket listener that answers what the Router asks, with the real
+  limits (name rules, value limits, a hundred parameters a plugin,
+  another plugin's parameter refused, one plugin setting a parameter at a
+  time) and the one-second fall back to default. The tests run the real
+  client against it on a local socket.
+- Verified: 21 VTubeCore tests (the envelope; replies and errors as in
+  the documentation; names; the lossy array; the scheduler's rate, expiry
+  and clamping; token, authentication, list, create, inject and the
+  refusals; a hundred parameters and no more; replies out of order; a
+  closed connection; first connection waits for approval and the second
+  never asks; no asking without leave; a refusal not repeated; revoked
+  while connected and while away; streaming rate, a held value never
+  falling back and a stopped one falling back within 1.2 seconds;
+  reconnecting after a drop and following the model; nothing listening;
+  a parameter that cannot be made; VTube Studio restarted having
+  forgotten the plugin, with values being submitted throughout), three
+  tests of the new measurements in the Colours test target, and the
+  Router itself against `vts-mock` with `poseiosc-testsend --lively`:
+  connected, twenty-one parameters created, 28 to 29 messages a second
+  with live values, reconnected on relaunch without asking, and shown as
+  needing authorising after the mock was restarted without its tokens.
+  (`-vtubeEnabled YES -vtubePort 8011 -vtubeAskAtLaunch YES --panel
+  vtube` are the launch arguments used for that.) One thing seen once and
+  not reproduced in three replays: after such a restart the Router asked
+  the mock for a new token without the Authorise button having been
+  pressed by the test. Since then a host or port change no longer counts
+  as leave to ask, and the test for that sequence was added.
+- Not checked here: real VTube Studio (the Allow pop-up, the parameters
+  appearing in its lists, an avatar following, revoking there), and the
+  rules-file change inside the app (the reading is tested in the
+  package; the app's own container is closed to the test shell).
+- Joel tried it with VTube Studio itself the same day: "VTuber works
+  great!"
+- **README**, asked for with that verdict: "please ensure that the
+  individual descriptions of the reciever macOS apps have screenshots next
+  to their descriptions … fine to reuse the ones used further up". Each
+  Mac receiver app's section under "Using it" (Recorder, Speaker, Router,
+  Colours, Particles, Text, Synth, Costumes, 3D Costumes) now opens with
+  its screenshot, and the Router's VTube Studio tab, the Colours contact
+  sheet and the Costumes pictures of bending, physics, characters and the
+  maker sit beside the paragraphs that describe them. They are the same
+  files as in the gallery at the top, which stays.
+- Versions to 1.13.0 (build 18); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for

@@ -60,6 +60,7 @@
 		18E2AB56F2F5E3EE6E549FF9 /* ReceiverCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F1C2FBDE6981083FE6EC127 /* ReceiverCommands.swift */; };
 		197CE802A753E05334EC78C8 /* SourcePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8F83766CE682A0BABBEB540 /* SourcePolicy.swift */; };
 		1B6050CB11626A42F11B4554 /* ReceiverModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3432CAF33DF6D383F95379 /* ReceiverModel.swift */; };
+		1C581DA20B1BBE82F6C592C9 /* FrameMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC39BEBD994EEEB05A14A0C9 /* FrameMetricsTests.swift */; };
 		1D3D9472C8AA1513DB7858D6 /* SwiftOSC in Frameworks */ = {isa = PBXBuildFile; productRef = F2E4CA96FE027FAAB0A4A875 /* SwiftOSC */; };
 		1DD9C1B7532BEE5BF7A5DFBE /* Stage3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5F259E595804C32D9A0D43 /* Stage3D.swift */; };
 		1F06A0E685759197B5644627 /* AttractScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9923C1B515CDF124B7B35091 /* AttractScene.swift */; };
@@ -69,6 +70,7 @@
 		225B36ACE0BF6FA4F67E7D2F /* SceneHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715E38B038EFE6703A5CB4A8 /* SceneHistory.swift */; };
 		22613F04B4AF7988FF8DD6B0 /* SceneHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715E38B038EFE6703A5CB4A8 /* SceneHistory.swift */; };
 		2276D4448E08B973CC25E36B /* ReceiverWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3D69738B300368D39B7247 /* ReceiverWindow.swift */; };
+		2278AA0860D84EF5923BFC12 /* VTubePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680DD1B31EE54ECF0B96C9E3 /* VTubePanel.swift */; };
 		234ED6836F7141B00F4801A4 /* MacSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3470253A507EB6108BA68854 /* MacSettingsView.swift */; };
 		2491334DCCB8B047EB451847 /* CostumeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9B73BC5B6EDC84558B2661CC /* CostumeCore */; };
 		24E358BE8F95948F5844A5A1 /* TrackOSCApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46489669183A3C4C3DCB5ACD /* TrackOSCApp.swift */; };
@@ -198,6 +200,7 @@
 		6284A9013BBC3E4D328BFA4B /* ReceiverModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3432CAF33DF6D383F95379 /* ReceiverModel.swift */; };
 		62AF8A74674B4DD00715E8D9 /* MetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB68945CBD45AC4BACE6153 /* MetalRenderer.swift */; };
 		635D955FF095DBDA3A930E76 /* MappingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BAAC92481BBAB4EEB21F612 /* MappingPanel.swift */; };
+		63696BC37D0BBC2E246E6E81 /* VTubeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A93E969DCC09286C959AF68 /* VTubeLink.swift */; };
 		6486F1A6AB5BBB0B5F011872 /* PresenceTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B07BAA4F2A2D9245E9C48F /* PresenceTracker.swift */; };
 		64BEC73579E1987FCCB5CBF9 /* ReceiverSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF52B1CBDA503640E633BD6 /* ReceiverSettings.swift */; };
 		651E569EB4AE580C9484FBAB /* MacSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 632C0DB0542BE2D695BC5D2E /* MacSettingsStore.swift */; };
@@ -240,6 +243,7 @@
 		78896B4FCF786DE182489B40 /* TextPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D54725074E8B467C7753B33 /* TextPool.swift */; };
 		788ED95140F43824761442D8 /* FrameMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12994EFE58D0AA53CDDA7858 /* FrameMetrics.swift */; };
 		78D6DFF88CE5D4BD627110F2 /* SourcePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8F83766CE682A0BABBEB540 /* SourcePolicy.swift */; };
+		7974A2DF9A373B06E6428336 /* VTubeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48323D3875E2A1553A135DBF /* VTubeCore */; };
 		798691BAD52116D0B404E522 /* PoseioscSenderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 018F41691E7A33C8E6E98248 /* PoseioscSenderApp.swift */; };
 		799FC02BE8C1C7830141A28E /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B819CD68EA4B13B83875A8FE /* SettingsStore.swift */; };
 		7A243DCE6D732CF1EB43937E /* SnapshotRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B1911D83FFA0F419FECF67 /* SnapshotRunner.swift */; };
@@ -548,6 +552,7 @@
 		28DF0AF5BDBDD5627FA2E6B2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		293DB0464CCBEAD009AC688E /* SpriteLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpriteLayer.swift; sourceTree = "<group>"; };
 		29456B62CE85CFAFEA6A4450 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2A93E969DCC09286C959AF68 /* VTubeLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VTubeLink.swift; sourceTree = "<group>"; };
 		2BB68945CBD45AC4BACE6153 /* MetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalRenderer.swift; sourceTree = "<group>"; };
 		2DB44EE546273A28CBE258CE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2E3432CAF33DF6D383F95379 /* ReceiverModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverModel.swift; sourceTree = "<group>"; };
@@ -604,6 +609,8 @@
 		632C0DB0542BE2D695BC5D2E /* MacSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsStore.swift; sourceTree = "<group>"; };
 		648F4CB9FA94FDF21F878083 /* CharacterMakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterMakerView.swift; sourceTree = "<group>"; };
 		67112DB4D706F58858499552 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		680DD1B31EE54ECF0B96C9E3 /* VTubePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VTubePanel.swift; sourceTree = "<group>"; };
+		69B3CD7610CD34109980A8F6 /* VTubeCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = VTubeCore; path = VTubeCore; sourceTree = SOURCE_ROOT; };
 		69C514213960AC3A423DE307 /* TrackOSCSpeakerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackOSCSpeakerApp.swift; sourceTree = "<group>"; };
 		6A8D53A59285A22D1436833A /* CameraOrientationSetting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraOrientationSetting.swift; sourceTree = "<group>"; };
 		6B72D2F8BFF3353D566F7781 /* TransportStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportStrip.swift; sourceTree = "<group>"; };
@@ -676,6 +683,7 @@
 		BAD87B3517674D9FAC24F15E /* RouterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterEngine.swift; sourceTree = "<group>"; };
 		BAE9196B4338D42181BB30A3 /* TextModes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextModes.swift; sourceTree = "<group>"; };
 		BBA2B57F98A3FAADD2BCA670 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BC39BEBD994EEEB05A14A0C9 /* FrameMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameMetricsTests.swift; sourceTree = "<group>"; };
 		BD1672789D4FA22707FEB23F /* ConnectionToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionToolbar.swift; sourceTree = "<group>"; };
 		BD3C524FDFE54A15AF2F4FE7 /* MacContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacContentView.swift; sourceTree = "<group>"; };
 		BE0ABE79DEE98DD779C8EFBC /* TrackOSCParticles.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TrackOSCParticles.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -834,6 +842,7 @@
 			files = (
 				4EDDA25F09EA4F1083DA2013 /* SwiftOSC in Frameworks */,
 				4D8C98C54251FAB939BE8F99 /* PoseioscShared in Frameworks */,
+				7974A2DF9A373B06E6428336 /* VTubeCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -868,6 +877,7 @@
 				4CA53FA2E25C760E4622AACB /* CostumeCore */,
 				43812415DB456C47561F7F15 /* PoseioscShared */,
 				7FF0E7ACC713F25FFEBB4B41 /* SynthCore */,
+				69B3CD7610CD34109980A8F6 /* VTubeCore */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -875,6 +885,7 @@
 		1304E01BC839B7E8F5E36329 /* VisualCoreTests */ = {
 			isa = PBXGroup;
 			children = (
+				BC39BEBD994EEEB05A14A0C9 /* FrameMetricsTests.swift */,
 				78FC29F4BE733616E6FA9E56 /* VisualCoreTests.swift */,
 			);
 			path = VisualCoreTests;
@@ -938,6 +949,7 @@
 				DF41861C886407E26564E05A /* RuleEditor.swift */,
 				3FD6A55AE343B39510114C61 /* RulesPanel.swift */,
 				C762F71419F20C651856C173 /* SourcesPanel.swift */,
+				680DD1B31EE54ECF0B96C9E3 /* VTubePanel.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -1135,6 +1147,14 @@
 				B0846D3426E80FB3FBAC4463 /* Sprites.metal */,
 			);
 			path = Metal;
+			sourceTree = "<group>";
+		};
+		7E47B0961A55DF653C1BB4F6 /* VTube */ = {
+			isa = PBXGroup;
+			children = (
+				2A93E969DCC09286C959AF68 /* VTubeLink.swift */,
+			);
+			path = VTube;
 			sourceTree = "<group>";
 		};
 		826446991BCD63525AC19F55 /* Particles */ = {
@@ -1415,6 +1435,7 @@
 				C9B7CC0645DDC428E6655A2B /* TrackOSCRouterApp.swift */,
 				4A35BC64FBAB4CDD5F627F37 /* Actions */,
 				47F9B2FD1A3FBCBF066986D2 /* Views */,
+				7E47B0961A55DF653C1BB4F6 /* VTube */,
 			);
 			path = Router;
 			sourceTree = "<group>";
@@ -1613,6 +1634,7 @@
 			packageProductDependencies = (
 				2D8A25178FA0C0CFF37D67C8 /* SwiftOSC */,
 				F591BF6DECDACED57D5A13EF /* PoseioscShared */,
+				48323D3875E2A1553A135DBF /* VTubeCore */,
 			);
 			productName = TrackOSCRouter;
 			productReference = 9BF84869256A7FABEC369B2D /* TrackOSCRouter.app */;
@@ -1800,6 +1822,7 @@
 				FA9FB594378486D6955E9E71 /* XCLocalSwiftPackageReference "CostumeCore" */,
 				F3C07D8591258309496ADD2A /* XCLocalSwiftPackageReference "PoseioscShared" */,
 				E2EEF28648B4F62E1F55AD92 /* XCLocalSwiftPackageReference "SynthCore" */,
+				F0A3D153D0B5E2612CEBA63F /* XCLocalSwiftPackageReference "VTubeCore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8B5C384F2A518B632439F32C /* Products */;
@@ -1989,6 +2012,8 @@
 				3A6BD058F390E60F406EEB9D /* TrackingScene.swift in Sources */,
 				074532D43F03720321A3413D /* UDPDatagramSender.swift in Sources */,
 				61940369C01E17ECA220263A /* UDPDatagramServer.swift in Sources */,
+				63696BC37D0BBC2E246E6E81 /* VTubeLink.swift in Sources */,
+				2278AA0860D84EF5923BFC12 /* VTubePanel.swift in Sources */,
 				942B9F108ABFB2B3D1E8E2E1 /* VisualizerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2454,6 +2479,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1C581DA20B1BBE82F6C592C9 /* FrameMetricsTests.swift in Sources */,
 				0F077DE4522B98EF286AC9DD /* VisualCoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2716,7 +2742,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
@@ -2739,7 +2765,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.12.0;
+				MARKETING_VERSION = 1.13.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -2843,7 +2869,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
@@ -2860,7 +2886,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.12.0;
+				MARKETING_VERSION = 1.13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -3246,6 +3272,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = SynthCore;
 		};
+		F0A3D153D0B5E2612CEBA63F /* XCLocalSwiftPackageReference "VTubeCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = VTubeCore;
+		};
 		F3C07D8591258309496ADD2A /* XCLocalSwiftPackageReference "PoseioscShared" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = PoseioscShared;
@@ -3299,6 +3329,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BF3CEF016DCF7B415E80334E /* XCRemoteSwiftPackageReference "swift-osc" */;
 			productName = SwiftOSC;
+		};
+		48323D3875E2A1553A135DBF /* VTubeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VTubeCore;
 		};
 		4A0457A8826DA7893B178F2D /* SwiftOSC */ = {
 			isa = XCSwiftPackageProductDependency;
