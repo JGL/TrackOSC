@@ -19,11 +19,17 @@ struct InspectorPanel: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(puppet.name).font(.headline)
                         Text(puppet.summary).font(.caption).foregroundStyle(.secondary)
+                        if case .drawn = puppet {} else {
                         Text("\(puppet.kindName), viewBox \(Int(puppet.viewBox.width)) \u{00D7} \(Int(puppet.viewBox.height))\(puppet.guideCount > 0 ? ", \(puppet.guideCount) guide\(puppet.guideCount == 1 ? "" : "s")" : "")")
                             .font(.caption2).foregroundStyle(.tertiary)
+                        }
                         if store.scene.isLive {
                             Text(facingText(puppet)).font(.caption).foregroundStyle(.secondary)
                         }
+                        if case .drawn = puppet, store.characterMilliseconds > 0 {
+                            Text(String(format: "Bending and drawing: %.1f ms a frame", store.characterMilliseconds)).font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                        }
+                        if store.isLoading { Text("Loading\u{2026}").font(.caption).foregroundStyle(.secondary) }
                     }
                     if !puppet.warnings.isEmpty {
                         GroupBox {
@@ -51,7 +57,7 @@ struct InspectorPanel: View {
                     }
                     incoming
                 } else {
-                    Text(store.loadError ?? "No costume selected.").foregroundStyle(.secondary)
+                    Text(store.isLoading ? "Loading\u{2026}" : (store.loadError ?? "No costume selected.")).foregroundStyle(.secondary)
                 }
             }
             .padding()
@@ -81,14 +87,18 @@ struct InspectorPanel: View {
     }
 
     private func partsTitle(_ puppet: Puppet) -> String {
-        if case .poseAnimator = puppet { return "Bone groups" }
-        return "Layers"
+        switch puppet {
+        case .poseAnimator: "Bone groups"
+        case .drawn: "Parts of the mesh"
+        case .layered: "Layers"
+        }
     }
 
     private func facingText(_ puppet: Puppet) -> String {
         switch puppet {
         case .layered: store.isFacingAway ? "Facing away (mirrored)" : "Facing the camera"
         case .poseAnimator: store.isFacingAway ? "Drawn mirrored (the figure is the drawing's mirror image)" : "Drawn as it was drawn"
+        case .drawn: store.isFacingAway ? "Never mirrored: its left arm is following your right" : "Never mirrored: its left arm is following your left"
         }
     }
 }
@@ -143,6 +153,14 @@ struct DisplayPanel: View {
                 Toggle("Props bounce off the stage edges", isOn: $store.physics.stageEdges)
                 Button("Drop Props Again") { store.dropProps() }
                 Text("Applies to layers named .dangle or .spring and to prop: layers. P drops the props again; K shows the collision shapes.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            Section("Drawn characters") {
+                Picker("Limb lengths", selection: $store.proportions) {
+                    Text("The drawing's own").tag(CharacterProportions.character)
+                    Text("The wearer's").tag(CharacterProportions.wearer)
+                }
+                Text("A drawing keeps its own proportions and follows the directions of your limbs, or is stretched so its joints sit on yours. It is never mirrored: whichever of your arms is on its left side of the screen moves its left arm.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Section("Recording") {

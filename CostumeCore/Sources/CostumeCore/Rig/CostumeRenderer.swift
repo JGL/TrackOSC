@@ -63,8 +63,62 @@ public enum CostumeRenderer {
                 for shape in shapes { draw(shape, in: context) }
                 context.endTransparencyLayer()
                 context.restoreGState()
+            case .image(let image, let rect, let opacity):
+                guard opacity > 0.005 else { continue }
+                drawTopDown(image, in: rect, opacity: opacity, context: context)
+            case .mesh(let mesh):
+                guard mesh.opacity > 0.005 else { continue }
+                drawSlowly(mesh, in: context)
             }
         }
+    }
+
+    /// An image whose first row is its top, into a context whose y runs down the stage.
+    static func drawTopDown(_ image: CGImage, in rect: CGRect, opacity: CGFloat, context: CGContext) {
+        context.saveGState()
+        context.setAlpha(opacity)
+        context.translateBy(x: rect.minX, y: rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: rect.size))
+        context.restoreGState()
+    }
+
+    /// A mesh without a GPU: the texture drawn once per triangle, clipped to it. Hundreds of clipped
+    /// draws a frame and hairline seams, so the app rasterises with `MeshRasteriser` instead; this is
+    /// the reference the tests compare against and the fallback where there is no Metal device.
+    public static func drawSlowly(_ mesh: MeshDrawItem, in context: CGContext) {
+        let w = CGFloat(mesh.texture.width), h = CGFloat(mesh.texture.height)
+        context.saveGState()
+        context.setAlpha(mesh.opacity)
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        var t = 0
+        while t + 2 < mesh.indices.count {
+            defer { t += 3 }
+            let i = (Int(mesh.indices[t]), Int(mesh.indices[t + 1]), Int(mesh.indices[t + 2]))
+            func source(_ k: Int) -> CGPoint { CGPoint(x: CGFloat(mesh.uvs[k].x) * w, y: CGFloat(mesh.uvs[k].y) * h) }
+            func target(_ k: Int) -> CGPoint { CGPoint(x: CGFloat(mesh.positions[k].x), y: CGFloat(mesh.positions[k].y)) }
+            let s0 = source(i.0), s1 = source(i.1), s2 = source(i.2)
+            let d0 = target(i.0), d1 = target(i.1), d2 = target(i.2)
+            // The affine map taking the texture triangle to the stage triangle.
+            let ux = s1.x - s0.x, uy = s1.y - s0.y, vx = s2.x - s0.x, vy = s2.y - s0.y
+            let det = ux * vy - uy * vx
+            guard abs(det) > 1e-9 else { continue }
+            let px = d1.x - d0.x, py = d1.y - d0.y, qx = d2.x - d0.x, qy = d2.y - d0.y
+            let a = (px * vy - qx * uy) / det, c = (qx * ux - px * vx) / det
+            let b = (py * vy - qy * uy) / det, d = (qy * ux - py * vx) / det
+            let map = CGAffineTransform(a: a, b: b, c: c, d: d, tx: d0.x - a * s0.x - c * s0.y, ty: d0.y - b * s0.x - d * s0.y)
+            context.saveGState()
+            context.beginPath()
+            context.move(to: d0); context.addLine(to: d1); context.addLine(to: d2); context.closePath()
+            context.clip()
+            context.concatenate(map)
+            context.translateBy(x: 0, y: h)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(mesh.texture, in: CGRect(x: 0, y: 0, width: w, height: h))
+            context.restoreGState()
+        }
+        context.endTransparencyLayer()
+        context.restoreGState()
     }
 
     public static func draw(_ shape: SVGShape, in context: CGContext) {

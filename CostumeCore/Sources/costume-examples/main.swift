@@ -7,14 +7,32 @@
 //  own; the skeleton's face points are placed by the same mapping the app
 //  uses for Vision's landmarks, so the file is exact by construction.
 //
-//  Usage: swift run costume-examples <output folder>     (writes blob.svg)
+//  With `--character` it writes the example Animated Drawings character
+//  instead: a folder `Doodle` holding texture.png, mask.png and
+//  char_cfg.yaml.
+//
+//  Usage: swift run costume-examples <output folder>               (writes blob.svg)
+//         swift run costume-examples --character <output folder>   (writes Doodle/)
 //
 
 import CoreGraphics
 import CostumeCore
 import Foundation
 
-let folder = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
+let arguments = CommandLine.arguments.dropFirst().filter { $0 != "--character" }
+let folder = arguments.first ?? "."
+
+if CommandLine.arguments.contains("--character") {
+    let destination = URL(fileURLWithPath: folder).appendingPathComponent("Doodle")
+    do {
+        try ExampleCharacter.write(to: destination)
+        print("Wrote \(destination.path)")
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("costume-examples: \(error.localizedDescription)\n".utf8))
+        exit(1)
+    }
+}
 
 func f(_ v: CGFloat) -> String {
     let rounded = (v * 10).rounded() / 10

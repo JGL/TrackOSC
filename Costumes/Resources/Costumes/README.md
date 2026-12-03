@@ -104,6 +104,55 @@ from and several sample characters.
 Layer names from the table above mean nothing in a Pose Animator file,
 and the other way round: a file is one kind or the other.
 
+## Characters from drawings
+
+A character can be a drawing rather than an SVG: a picture of a figure,
+cut out and bent as one piece. Use **New Character from Drawing…** in the
+Costumes tab (or File > New Character from Drawing…, ⌘N).
+
+1. **The drawing.** Open, paste or drop a picture. A drawing on plain
+   paper, photographed square-on in even light, works well. One figure,
+   facing you, with its arms and legs apart from the body and from each
+   other: parts that touch in the drawing are joined in the character.
+2. **The mask.** The bright part is the character and the dimmed part is
+   left out. The app tries the picture's own transparency (a PNG with a
+   clear background), then lifting the figure out as Photos does, then
+   the lines on the paper; choose another under **Find it by** if the
+   first is wrong, and with **Lines on paper** move **Sensitivity** until
+   the whole outline is caught. The outline must be closed for the inside
+   to fill. **Add to Mask** and **Erase Mask** are brushes: rub out the
+   paper between the legs or under the arms if it was filled in, paint in
+   anything missed. **Tidy Up** fills holes and drops loose specks.
+3. **The joints.** Sixteen handles, guessed to begin with. Drag each to
+   the middle of its joint: "head" to the middle of the head, "chest"
+   between the shoulders, "hips" between the hips. Left and right are the
+   figure's own, so for a figure facing you its left (orange) is on your
+   right. The app warns when a joint is off the drawing.
+4. **Wear it.** **Try It On** puts it on the stage as it is; **Save**
+   keeps it under **Made here**, where a right-click offers Edit, Reveal
+   in Finder, Export a Copy and Move to Trash.
+
+A saved character is a folder of three files, the layout Meta's Animated
+Drawings uses (github.com/facebookresearch/AnimatedDrawings), so their
+characters open here and these open there:
+
+- `texture.png`: the drawing.
+- `mask.png`: white where the character is, black elsewhere, the same
+  size as the texture.
+- `char_cfg.yaml`: `width`, `height` and a `skeleton` list of sixteen
+  joints, each with a `name`, a `parent` and a `loc` of `[x, y]` in pixels
+  from the top left: `root`, `hip`, `torso`, `neck` (the middle of the
+  head), then `shoulder`, `elbow`, `hand`, `hip`, `knee` and `foot` for
+  `left_` and `right_`.
+
+Put such folders in your costumes folder and they appear in the library;
+saving `mask.png` or `texture.png` from a painting app reloads the
+character. The drawing keeps its own proportions and follows the
+directions of your limbs (Display > Limb lengths can stretch it to
+yours), and it is never mirrored. Its face does not move, and layer
+names, physics flags and props do not apply to it. `Doodle` is the
+bundled example.
+
 ## Exporting
 
 - **Illustrator**: name layers or groups as above (`bone:torso`). File →

@@ -42,8 +42,8 @@ settings:
     STRING_CATALOG_GENERATE_SYMBOLS: YES
     # Shared by both apps. Bump CURRENT_PROJECT_VERSION for every TestFlight
     # upload; MARKETING_VERSION is the user-facing version and release tag.
-    MARKETING_VERSION: "1.11.0"
-    CURRENT_PROJECT_VERSION: "16"
+    MARKETING_VERSION: "1.12.0"
+    CURRENT_PROJECT_VERSION: "17"
 
 targetTemplates:
   # Every receiver-type macOS app (Recorder, Speaker, Router, …) is one of
@@ -53,7 +53,13 @@ targetTemplates:
   TrackOSCReceiverApp:
     type: application
     platform: macOS
-    sources: ["${app_dir}", ReceiverCore]
+    # Folders of bundled Animated Drawings characters keep their structure
+    # (each holds a texture.png): the target that has them adds the folder
+    # back as a folder reference.
+    sources:
+      - path: "${app_dir}"
+        excludes: ["Resources/Characters"]
+      - path: ReceiverCore
     dependencies:
       - package: swift-osc
         product: SwiftOSC
@@ -306,6 +312,10 @@ targets:
     templateAttributes:
       app_dir: Costumes
       display_name: TrackOSC Costumes
+    sources:
+      - path: Costumes/Resources/Characters
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: CostumeCore
         product: CostumeCore

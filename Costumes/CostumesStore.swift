@@ -6,6 +6,9 @@
 //  the chosen costume (or one per person), a rig per tracked person, the
 //  display settings, keyboard shortcuts, recording, and a 60 Hz tick that
 //  solves every rig into a StageFrame the stage and the recorder both draw.
+//  Costumes load away from the main actor (a drawn character takes a
+//  moment to mesh); a character's mesh is drawn by the GPU into a picture
+//  once per tick, so drawing the frame stays plain Core Graphics.
 //
 
 import AppKit
@@ -59,6 +62,7 @@ final class CostumesStore {
     let builder = SceneBuilder()
     let library = CostumeLibrary()
     let recorder = CanvasRecorder()
+    let maker = MakerModel()
 
     // Settings (UserDefaults).
     var mirror: Bool { didSet { UserDefaults.standard.set(mirror, forKey: "mirror"); builder.mirror = mirror } }
@@ -70,10 +74,17 @@ final class CostumesStore {
     var showSkeleton: Bool { didSet { UserDefaults.standard.set(showSkeleton, forKey: "showSkeleton") } }
     /// Sliders for everything that dangles, springs or bounces.
     var physics: PhysicsSettings { didSet { Self.store(physics) } }
+    /// Drawn characters keep their own limb lengths, or take the wearer's.
+    var proportions: CharacterProportions { didSet { UserDefaults.standard.set(proportions.rawValue, forKey: "proportions") } }
 
     private(set) var selectedID: String?
     private(set) var puppet: Puppet?
     private(set) var loadError: String?
+    private(set) var isLoading = false
+    /// A character from the maker being tried on before it is saved: everyone wears it while it is set.
+    var previewPuppet: Puppet? { didSet { rigs.removeAll() } }
+    /// Milliseconds spent bending and drawing drawn characters each frame (smoothed).
+    private(set) var characterMilliseconds: Double = 0
     private(set) var frame = StageFrame()
     private(set) var scene = TrackingScene.empty
     /// Which layers were placed this frame (for the inspector's live dots).
@@ -85,6 +96,11 @@ final class CostumesStore {
     private var rigs: [Int: PuppetRig] = [:]
     private var assignments: [Int: String] = [:]
     private var loaded: [String: Puppet] = [:]
+    private var loading: Set<String> = []
+    private var failed: Set<String> = []
+    private var loadGeneration = 0
+    private var rasteriser: MeshRasteriser?
+    private var triedRasteriser = false
     /// One world of loose props per costume in use (by costume name).
     private var propWorlds: [String: PropWorld] = [:]
     private var cycleIndex = 0
@@ -101,6 +117,7 @@ final class CostumesStore {
         attractDelay = UserDefaults.standard.object(forKey: "attractDelay") as? Double ?? 20
         showSkeleton = UserDefaults.standard.bool(forKey: "showSkeleton")
         physics = Self.storedPhysics()
+        proportions = CharacterProportions(rawValue: UserDefaults.standard.string(forKey: "proportions") ?? "") ?? .character
         builder.mirror = mirror
         builder.smoothing = smoothing
         builder.attractDelay = Float(attractDelay)
@@ -137,6 +154,18 @@ final class CostumesStore {
         select(library.entries[(current + step + library.entries.count) % library.entries.count])
     }
 
+    /// Save the maker's character as a folder inside `root` (the made-here place, or the user's folder), then wear it.
+    @discardableResult
+    func saveMakerCharacter(in root: URL) -> Bool {
+        let editing = maker.editingURL.flatMap { $0.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path ? $0 : nil }
+        let destination = library.characterURL(named: maker.name, in: root, replacing: editing)
+        guard let saved = maker.save(to: destination) else { return false }
+        previewPuppet = nil
+        library.rescan()
+        if let entry = library.entry(at: saved) { select(entry) }
+        return true
+    }
+
     /// Put every loose prop back where it was drawn.
     func dropProps() {
         let bounds = CGRect(origin: .zero, size: viewSize)
@@ -167,36 +196,70 @@ final class CostumesStore {
         d.set(p.stageEdges, forKey: "physicsEdges")
     }
 
+    /// Load the chosen costume again (and forget the others). The one being worn stays on until its replacement is ready.
     func reload() {
+        loadGeneration += 1
+        for case .drawn(let character) in loaded.values where character.id != currentCharacterID { rasteriser?.forget(character.id) }
         loaded.removeAll()
-        rigs.removeAll()
-        propWorlds.removeAll()
-        guard let entry = selectedEntry else { puppet = nil; return }
-        if let c = library.load(entry) {
-            puppet = c
-            loaded[entry.id] = c
-            loadError = nil
-        } else {
-            puppet = nil
-            loadError = library.loadError(entry) ?? "Could not read the costume."
+        loading.removeAll()
+        failed.removeAll()
+        guard let entry = selectedEntry else { puppet = nil; isLoading = false; return }
+        startLoading(entry)
+    }
+
+    private var currentCharacterID: UUID? {
+        if case .drawn(let character)? = puppet { return character.id }
+        return nil
+    }
+
+    private func startLoading(_ entry: CostumeEntry) {
+        guard !loading.contains(entry.id) else { return }
+        loading.insert(entry.id)
+        if entry.id == selectedID { isLoading = true }
+        let generation = loadGeneration
+        Task { [weak self] in
+            let result = await CostumeLibrary.loadPuppet(name: entry.name, url: entry.url)
+            guard let self, generation == loadGeneration else { return }
+            loading.remove(entry.id)
+            let isSelected = entry.id == selectedID
+            switch result {
+            case .success(let fresh):
+                loaded[entry.id] = fresh
+                if isSelected {
+                    if let old = currentCharacterID { rasteriser?.forget(old) }
+                    puppet = fresh
+                    loadError = nil
+                    rigs.removeAll()
+                    propWorlds.removeAll()
+                }
+            case .failure(let error):
+                failed.insert(entry.id)
+                if isSelected {
+                    puppet = nil
+                    loadError = error.localizedDescription
+                }
+            }
+            if isSelected { isLoading = false }
         }
     }
 
     private func puppet(for entry: CostumeEntry) -> Puppet? {
         if let c = loaded[entry.id] { return c }
-        guard let c = library.load(entry) else { return nil }
-        loaded[entry.id] = c
-        return c
+        if !failed.contains(entry.id) { startLoading(entry) }
+        return nil
     }
 
     private func puppet(forPerson id: Int) -> Puppet? {
+        if let previewPuppet { return previewPuppet }
         switch assignment {
         case .same:
             return puppet
         case .cycle:
             if let assigned = assignments[id], let entry = library.entries.first(where: { $0.id == assigned }) { return puppet(for: entry) }
-            guard !library.entries.isEmpty else { return nil }
-            let entry = library.entries[cycleIndex % library.entries.count]
+            // One that would not load is left out of the cycle.
+            let choices = library.entries.filter { !failed.contains($0.id) }
+            guard !choices.isEmpty else { return nil }
+            let entry = choices[cycleIndex % choices.count]
             cycleIndex += 1
             assignments[id] = entry.id
             return puppet(for: entry)
@@ -218,8 +281,7 @@ final class CostumesStore {
     private func tick() {
         if library.changeCount != lastChangeCount {
             lastChangeCount = library.changeCount
-            reload()
-            if selectedEntry == nil, let first = library.entries.first { select(first) }
+            if selectedEntry == nil, let first = library.entries.first { select(first) } else { reload() }
         }
         scene = builder.update(latest: model.latest)
         let size = viewSize
@@ -246,6 +308,8 @@ final class CostumesStore {
         let dt = CGFloat(scene.deltaTime)
         var allColliders: [Collider] = []
         var scales: [CGFloat] = []
+        var characterNanoseconds: UInt64 = 0
+        let stageBounds = CGRect(origin: .zero, size: size)
 
         let firstPersonID = scene.persons.map(\.id).min()
         var wornPuppets: [String: Puppet] = [:]
@@ -255,7 +319,15 @@ final class CostumesStore {
             rig.mirrored = mirror
             rig.fadeSeconds = CGFloat(fadeSeconds)
             rig.physics = physics
-            let solved = rig.solve(worn, input: input, deltaTime: dt)
+            rig.proportions = proportions
+            let started = DispatchTime.now().uptimeNanoseconds
+            var solved = rig.solve(worn, input: input, deltaTime: dt)
+            if case .drawn = worn {
+                // The GPU draws the bent mesh into a picture; without one, the renderer falls back on drawing it slowly.
+                if rasteriser == nil, !triedRasteriser { triedRasteriser = true; rasteriser = MeshRasteriser() }
+                if let rasteriser { solved.items = rasteriser.rasterise(solved.items, clip: stageBounds, scale: backingScale) }
+                characterNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            }
             allColliders += solved.colliders
             if let ppm = solved.pixelsPerMetre { scales.append(ppm) }
             wornPuppets[worn.name] = worn
@@ -337,6 +409,8 @@ final class CostumesStore {
             propWorlds[name] = world
         }
         for name in propWorlds.keys where worn[name] == nil { propWorlds[name] = nil }
+        let milliseconds = Double(characterNanoseconds) / 1_000_000
+        if abs(milliseconds - characterMilliseconds) > 0.01 { characterMilliseconds += (milliseconds - characterMilliseconds) * (milliseconds == 0 ? 1 : 0.1) }
         if !persons.isEmpty { liveLayers = live } else if scene.hands.isEmpty && scene.faces.isEmpty { liveLayers = [] } else { liveLayers = live }
         frame = next
 
@@ -417,6 +491,8 @@ final class CostumesStore {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             if let responder = NSApp.keyWindow?.firstResponder, responder is NSTextView { return event }
+            // The stage's single-letter keys are not for the character maker's window.
+            if event.window?.identifier?.rawValue.hasPrefix(MakerModel.windowID) == true { return event }
             guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
             guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty else { return event }
             switch chars {

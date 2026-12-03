@@ -1042,6 +1042,110 @@ follow-through and collisions with the body.
   `poseiosc-testsend --lively` in both mirror settings.
 - Versions to 1.11.0 (build 16); no sender change, so no App Store upload.
 
+## v1.12 – Characters from drawings in Costumes (2026-12-03)
+
+Stage 3 of the Costumes plan. Joel merged v1.11 and said "please start
+stage 3". He had chosen Meta's Animated Drawings format (MIT) with both
+halves: "Open folders and make them in-app".
+
+- **The format is theirs, untouched**: a folder of `texture.png`,
+  `mask.png` and `char_cfg.yaml` (sixteen joints with parents and pixel
+  positions). `MiniYAML` reads the subset such files use (block and flow
+  lists and maps, PyYAML's zero-indent sequences, comments, CRLF) and
+  refuses anchors, tags, tabs and block scalars with a line number,
+  rather than taking on a YAML dependency. `yamlString()` writes what
+  PyYAML writes (block style, sorted keys), checked against a golden
+  file, so Meta's tools read folders made here.
+- **Mesh, not their ARAP.** The mask becomes a regular grid of cells
+  (about 800 points for the example), the silhouette coming from the
+  texture's alpha rather than the mesh's edge. Each point is bound to at
+  most four of the fourteen bones with weights 1/(D + ε)², D being the
+  distance *inside the mask* (a Dijkstra pass per bone on a coarse grid),
+  smoothed twice over the mesh. Straight-line weights let one leg drag
+  the other across the gap (a control in the tests shows over 20 % bleed
+  where the in-mask weights give under 2 %). Their as-rigid-as-possible
+  solve was rejected: a sparse solve per frame, and rubbery sag. The
+  weights go into stage 1's `SkinBinding`, so bending is the same code
+  as limbs and Pose Animator characters.
+- **The rig** maps our seventeen joints onto their sixteen (root and hip
+  the hip midpoint, torso the shoulder midpoint, neck the ears, then eyes,
+  then nose; hand the wrist, foot the ankle). By default **the drawing
+  keeps its own proportions**: each bone keeps its drawn length times one
+  figure scale and takes only its direction from the wearer, because a
+  child's drawing with a huge head and short legs should stay that
+  drawing; "The wearer's" in the Display tab stretches it instead. **It
+  is never mirrored**: a drawing has one face. Which of the wearer's
+  sides drives the drawing's left is decided by the handedness of the
+  shoulders and spine on screen against the drawing's, with the same 0.12
+  threshold the layered rig uses for hysteresis, so it holds through
+  Mirror on or off and a turned back. It fades as a whole (no holes where
+  a limb is lost: an unseen limb hangs as drawn), and a limb pointing at
+  the camera keeps its last direction. Triangles are drawn legs, torso,
+  head, arms.
+- **Drawn by the GPU into a picture.** `MeshRasteriser` draws each
+  wearer's mesh in a small offscreen Metal pass (premultiplied blending,
+  mipmapped texture, targets rounded to 64 pixels and reused) and hands
+  back a `CGImage` the stage blits, once per tick. The stage and the
+  recorder therefore stay plain Core Graphics and SVG and drawn wearers
+  keep their order. The shader is compiled from a source string at first
+  use, so the package needs no Metal build step and `swift test` runs it.
+  Core Graphics alone (one clipped draw per triangle) is kept as the
+  reference the tests compare against and the fallback without a Metal
+  device. Two to three milliseconds a character in a Debug build.
+- **The cut-out** is the texture times the mask, with the mask drawn in
+  by a pixel and softened inwards only: a mask always catches a rim of
+  paper, which showed as a pale halo on a dark stage.
+- **The maker** is its own window so the stage keeps running beside it.
+  Mask, in order of trying: the picture's own transparency; Vision's
+  subject lifting (`VNGenerateForegroundInstanceMaskRequest`), accepted
+  only when it covers 3 to 70 % of the picture and is not the whole
+  sheet; lines on paper. That last began as Meta's recipe (differ from
+  the local mean), which on a coloured drawing marked the paper round the
+  figure as ink; it now estimates the paper's colour per neighbourhood
+  from its brightest sixth and marks what differs, then closes, fills
+  from the border and keeps the largest piece (over 95 % agreement with
+  the true mask on the example). Joints come from Vision's body pose when
+  it finds all of them, which on drawings it mostly does not, and
+  otherwise from the mask's shape: hands at its furthest reach each
+  side, feet at the bottom, hips just above where the legs part, the head
+  above the narrowest row (within 40 pixels of the truth on the example).
+  Brush with undo, Guess Again, Swap Left and Right, warnings, Try It On
+  (an unsaved character everyone wears), Save to "Made here" (the app's
+  Application Support folder) or to the user's folder.
+- **Library**: three sources (bundled, made here, the chosen folder),
+  entries that are files or folders, loading off the main actor with the
+  old costume kept on until the new one is ready. Each character folder
+  and its three files are watched. A trap found on the way: reading a PNG
+  touches its attributes, so watching `.attrib` made every load ask for
+  another, an endless reload that pinned every core; attribute events are
+  no longer watched and a rescan only counts as a change when a file's
+  size or date differs.
+- **Not done**: a moving face on a drawing (the head turns as one piece);
+  drawing the nearer leg last; the plan's warning for a limb gap narrower
+  than a mesh cell; pooled IOSurfaces (a plain copy out of the render
+  target was fast enough).
+- Bundled **Doodle**, drawn in code (`ExampleCharacter`, also the test
+  fixture; `swift run costume-examples --character <folder>`). Meta's own
+  examples are linked, not bundled. `project.yml` adds
+  `Costumes/Resources/Characters` as a folder reference (resources are
+  otherwise flattened, and every character has a `texture.png`).
+- Verified: 79 CostumeCore tests (22 new: block and flow YAML agreeing,
+  the golden file, refusals with line numbers; folder write then read;
+  mesh covering the mask and not the gap; in-mask weights against the
+  straight-line control; mask tools; paper to mask; joint guessing; the
+  drawing reproduced within half a pixel when the wearer stands as drawn,
+  at twice the size, and with sides swapped; an arm raised leaving the
+  legs alone; whole-character fade; wearer's proportions; the rasteriser
+  and the slow path against the cut-out), and live with
+  `poseiosc-testsend --lively`: one and three wearers, six wearers
+  cycling through SVG costumes and Doodle together, Mirror on and off,
+  the maker opened on Doodle's drawing and saved to "Made here"
+  (`--maker <picture>` and `--maker-save` launch arguments exist for
+  that check). Not checked here: the brush and the handles by hand,
+  reloading on a save from a painting app, a recording with a character
+  in it, a real drawing on paper, one of Meta's example folders.
+- Versions to 1.12.0 (build 17); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for
