@@ -16,6 +16,7 @@ enum SourceKind: String, Codable, CaseIterable, Identifiable {
     case peopleCount, handCount, faceCount, animalCount, textCount, barcodeCount, humanCount
     case noseX, noseY, jointX, jointY, leftHandRaised, rightHandRaised
     case handJointX, handJointY
+    case handOpenness, bodyLean, shoulderTilt
     case faceCentreX, faceCentreY, faceWidth, faceYaw, facePitch, faceRoll, mouthOpenness
     case distance3D, bodyHeight
     case recognisedText, barcodePayload, barcodeSymbology, animalLabel
@@ -39,6 +40,9 @@ enum SourceKind: String, Codable, CaseIterable, Identifiable {
         case .rightHandRaised: "Right hand raised (0 or 1)"
         case .handJointX: "Hand joint, across"
         case .handJointY: "Hand joint, down"
+        case .handOpenness: "Hand openness (0 fist … 1 open)"
+        case .bodyLean: "Body lean (degrees, + to the right)"
+        case .shoulderTilt: "Shoulder tilt (degrees, + right side lower)"
         case .faceCentreX: "Face centre, across"
         case .faceCentreY: "Face centre, down"
         case .faceWidth: "Face width (fraction of frame)"
@@ -88,6 +92,7 @@ enum SourceKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .peopleCount, .handCount, .faceCount, .animalCount, .textCount, .barcodeCount, .humanCount: 0...4
         case .faceYaw, .faceRoll: -45...45
+        case .bodyLean, .shoulderTilt: -30...30
         case .facePitch: -30...30
         case .distance3D: 0.5...4
         case .bodyHeight: 1...2
@@ -189,6 +194,8 @@ enum Action: Codable, Hashable {
     case shortcut(name: String, input: String)
     case keyPress(keyCode: Int, modifiers: KeyModifiers)
     case http(method: String, url: String, body: String)
+    /// Set a VTube Studio tracking parameter (to the mapped value of a continuous trigger, else to 1), held for a moment.
+    case vtubeParameter(name: String, weight: Double)
     case log
 
     var summary: String {
@@ -198,6 +205,7 @@ enum Action: Codable, Hashable {
         case .shortcut(let name, _): "Shortcut \"\(name)\""
         case .keyPress(let code, let mods): "Key \(KeyCodes.name(for: code, modifiers: mods))"
         case .http(let method, let url, _): "\(method) \(url)"
+        case .vtubeParameter(let name, _): "VTube Studio \(name)"
         case .log: "Log only"
         }
     }

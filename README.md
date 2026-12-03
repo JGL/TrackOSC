@@ -141,6 +141,11 @@ message rates, camera info, and a live log.</em></p>
 <p align="center"><em>TrackOSC Router turning appearances into MIDI notes, the nose position into a control change, recognised text into a log line and hand counts into HTTP requests.</em></p>
 
 <p align="center">
+  <img src="Images/screenshot-mac-router-vtube.png" width="70%" alt="TrackOSC Router's VTube Studio tab: connected, with a table of TrackOSC parameters such as TrackOSCPresence and TrackOSCNoseX, each with a green dot and the value being sent, and an editor for the selected row with its source, ranges, smoothing and weight">
+</p>
+<p align="center"><em>TrackOSC Router's VTube Studio tab, streaming tracking values as custom parameters (here to the bundled stand-in, <code>vts-mock</code>).</em></p>
+
+<p align="center">
   <img src="Images/screenshot-mac-recorder.png" width="90%" alt="TrackOSC Recorder on macOS playing a recording: a transport strip with play, stop, scrubber and time over the stage, next to the Record tab with its start button, record-on-launch option and folder choice">
 </p>
 <p align="center"><em>TrackOSC Recorder playing a .trackosc file back to the receiver on port 9527 while itself listening on 9528.</em></p>
@@ -509,7 +514,8 @@ chosen rate; or text matching a pattern (equals, contains, regular
 expression, with a cooldown) – over a **source** – counts, the nose or any
 body or hand joint as a 0–1 fraction of the frame, raised hands, face
 centre, width and angles, mouth openness, distance and height from the 3D
-body, recognised text, code payloads, animal labels – and an **action**:
+body, how the body leans, the slope of the shoulders, how open a hand is,
+recognised text, code payloads, animal labels – and an **action**:
 
 - **MIDI** note (with velocity and length) or control change, sent from a
   virtual MIDI source called *TrackOSC Router* that any DAW, synth or
@@ -524,12 +530,49 @@ body, recognised text, code payloads, animal labels – and an **action**:
   (the Outputs tab requests it).
 - **HTTP** GET or POST with templated URL and body – lights, OBS,
   Home Assistant, your own server.
+- **VTube Studio parameter**: sets one of VTube Studio's tracking
+  parameters (see below) for a second and a half when the rule fires, or
+  to the mapped value while a continuous rule runs.
 - **Log only**, for checking a trigger before wiring it up.
 
 The stage shows an LED per rule and the activity feed; **Dry run** logs
 what would happen without sending; **Sources** shows every value live;
 rules save as JSON in Application Support and can be imported, exported
-and started from ten presets.
+and started from eleven presets. The rules file is read rule by rule: one
+that this version cannot read (written by a newer version, say) is left
+out and the file as it was is kept beside it as `rules.json.bak`.
+
+**VTube Studio.** The Router can drive a Live2D avatar in
+[VTube Studio](https://denchisoft.com) through its plugin API, so a
+TrackOSC sender (an iPhone across the room, say) becomes a tracker for
+it. TrackOSC does not load Live2D models itself (Live2D's licence does not
+allow that here); VTube Studio does, and the Router feeds it. In VTube
+Studio switch on **Start API** in the general settings (port 8001); in the
+Router's **VTube Studio** tab switch on **Connect to VTube Studio** and
+allow “TrackOSC Router” when VTube Studio asks. The tab is a table of
+mappings, each reading one source and writing one tracking parameter
+about thirty times a second, with the value going out shown beside it.
+The standard twenty-one rows write custom parameters the Router creates:
+`TrackOSCPresence`, `TrackOSCNoseX` and `Y`, `TrackOSCFaceX`, `Y` and
+`Size`, `TrackOSCFaceYaw`, `Pitch` and `Roll`, `TrackOSCMouthOpen`,
+`TrackOSCLeftWristX`/`Y` and `TrackOSCRightWristX`/`Y`,
+`TrackOSCLeftHandUp` and `RightHandUp`, `TrackOSCHand1Open` and
+`Hand2Open`, `TrackOSCBodyLean`, `TrackOSCShoulderTilt` and
+`TrackOSCDistance`. In VTube Studio, open a model's settings and choose
+any of them as the **input** of a Live2D parameter: `TrackOSCFaceYaw` for
+the head turning, `TrackOSCMouthOpen` for the mouth, and so on. Each row
+has a source, an input range, an output range, smoothing, a weight (less
+than 1 mixes with VTube Studio's own face tracking) and whether it swaps
+with **Mirror**; a row can instead write one of VTube Studio's own
+parameters, chosen from the list VTube Studio reports, which takes that
+parameter over while values arrive. When the tracking stops, the Router
+stops sending and the avatar returns to rest within a second. Permission
+is asked for only when you switch Connect on or press **Authorise**: a
+refusal, or revoking the plugin in VTube Studio, leaves it waiting rather
+than asking again, and it reconnects by itself when VTube Studio is
+restarted. To try it without VTube Studio, `cd VTubeCore && swift run
+vts-mock --port 8011` is a stand-in that prints what it receives (set the
+tab's port to match).
 
 ### TrackOSC Colours
 
@@ -1082,7 +1125,11 @@ ReceiverCore/          Shared by every receiver-type macOS app: UDP listener,
 Receiver/              macOS receiver (2D + 3D visualisers, log)
 Recorder/              macOS recorder/player (.trackosc files)
 Speaker/               macOS speaker (narration engine, AVSpeech, voice catalogue)
-Router/                macOS router (rules, MIDI/Shortcuts/keys/HTTP actions)
+Router/                macOS router (rules, MIDI/Shortcuts/keys/HTTP actions, VTube Studio
+                       output: mapping table, connection, tab)
+VTubeCore/             Swift package: VTube Studio plugin API messages, WebSocket client,
+                       session (permission, reconnecting, custom parameters), send
+                       scheduler, a mock VTube Studio (`vts-mock`) and tests against it
 VisualCore/            Shared by the visual apps: Metal canvas and renderer (shader
                        modes plus a sprite/line layer and glyph atlas), recorder,
                        palettes, parameters, presets, inspector UI

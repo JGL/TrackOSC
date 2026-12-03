@@ -13,6 +13,8 @@ final class ActionRunner {
     let shortcuts = ShortcutRunner()
     let keys = KeyPresser()
     let http = HTTPAction()
+    /// The VTube Studio connection, when the app has one.
+    weak var vtube: VTubeLink?
 
     func perform(_ firing: Firing) async throws {
         switch firing.rule.action {
@@ -28,6 +30,9 @@ final class ActionRunner {
             try keys.press(keyCode: keyCode, modifiers: modifiers)
         case .http(let method, let url, let body):
             try await http.send(method: method, url: firing.fill(url), body: firing.fill(body))
+        case .vtubeParameter(let name, let weight):
+            guard let vtube, vtube.status.isReady else { throw ActionError.vtubeNotConnected }
+            vtube.pulse(name: name, value: firing.rule.trigger.isContinuous ? (firing.value ?? 1) : 1, weight: weight)
         case .log:
             break
         }
@@ -40,6 +45,7 @@ enum ActionError: LocalizedError {
     case httpStatus(Int)
     case accessibilityDenied
     case shortcutFailed(String)
+    case vtubeNotConnected
 
     var errorDescription: String? {
         switch self {
@@ -48,6 +54,7 @@ enum ActionError: LocalizedError {
         case .httpStatus(let code): "HTTP \(code)"
         case .accessibilityDenied: "key presses need Accessibility access (System Settings › Privacy & Security › Accessibility)"
         case .shortcutFailed(let message): "Shortcut failed: \(message)"
+        case .vtubeNotConnected: "not connected to VTube Studio (see the VTube Studio tab)"
         }
     }
 }

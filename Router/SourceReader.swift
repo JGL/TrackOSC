@@ -29,12 +29,14 @@ enum SourceReader {
         case .barcodeCount: return count(.barcodes)
         case .humanCount: return count(.humans)
 
-        case .noseX, .noseY, .jointX, .jointY, .leftHandRaised, .rightHandRaised:
+        case .noseX, .noseY, .jointX, .jointY, .leftHandRaised, .rightHandRaised, .bodyLean, .shoulderTilt:
             guard case .poses(let f)? = fresh(.poses), f.detections.indices.contains(person) else { return .none }
             let pose = f.detections[person]
             switch source.kind {
             case .noseX: return FrameMetrics.nose(of: pose, in: (f.width, f.height)).map { .number($0.x) } ?? .none
             case .noseY: return FrameMetrics.nose(of: pose, in: (f.width, f.height)).map { .number($0.y) } ?? .none
+            case .bodyLean: return FrameMetrics.bodyLean(of: pose).map { .number($0) } ?? .none
+            case .shoulderTilt: return FrameMetrics.shoulderTilt(of: pose).map { .number($0) } ?? .none
             case .leftHandRaised: return .number(FrameMetrics.raisedHands(of: pose).left ? 1 : 0)
             case .rightHandRaised: return .number(FrameMetrics.raisedHands(of: pose).right ? 1 : 0)
             default:
@@ -43,9 +45,10 @@ enum SourceReader {
                 return .number(source.kind == .jointX ? n.x : n.y)
             }
 
-        case .handJointX, .handJointY:
+        case .handJointX, .handJointY, .handOpenness:
             guard case .hands(let f)? = fresh(.hands), f.detections.indices.contains(person) else { return .none }
             let hand = f.detections[person]
+            if source.kind == .handOpenness { return FrameMetrics.handOpenness(of: hand).map { .number($0) } ?? .none }
             guard hand.joints.indices.contains(source.joint),
                   let n = FrameMetrics.normalised(hand.joints[source.joint], in: (f.width, f.height)) else { return .none }
             return .number(source.kind == .handJointX ? n.x : n.y)

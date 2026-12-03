@@ -11,13 +11,22 @@ import PoseioscShared
 final class RouterStore {
     let model = ReceiverModel(app: .router)
     let engine = RouterEngine()
+    let vtube = VTubeLink()
     var selectedRuleID: UUID?
 
     private var tickTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
 
     init() {
-        engine.rules = RuleStore.load() ?? RuleStore.starterRules
+        let loaded = RuleStore.load()
+        engine.rules = loaded.map { $0.wasUnreadable ? RuleStore.starterRules : $0.rules } ?? RuleStore.starterRules
+        if let loaded, loaded.wasUnreadable {
+            engine.log(nil, "The rules file could not be read; it is kept as \(RuleStore.backupURL.lastPathComponent) and the starter rules are loaded.", isError: true)
+        } else if let loaded, loaded.skipped > 0 {
+            engine.log(nil, "\(loaded.skipped) rule\(loaded.skipped == 1 ? "" : "s") in the rules file could not be read by this version and \(loaded.skipped == 1 ? "was" : "were") left out; the file as it was is kept as \(RuleStore.backupURL.lastPathComponent).", isError: true)
+        }
+        engine.actions.vtube = vtube
+        vtube.syncWanted(rules: engine.rules)
         engine.dryRun = UserDefaults.standard.bool(forKey: "dryRun")
         selectedRuleID = engine.rules.first?.id
         tickTask = Task { [weak self] in
@@ -25,6 +34,7 @@ final class RouterStore {
                 try? await Task.sleep(for: .milliseconds(33))
                 guard let self else { return }
                 engine.tick(latest: model.latest)
+                vtube.tick(latest: model.latest)
             }
         }
     }
@@ -87,6 +97,7 @@ final class RouterStore {
             try? await Task.sleep(for: .milliseconds(500))
             guard let self, !Task.isCancelled else { return }
             RuleStore.save(engine.rules)
+            vtube.syncWanted(rules: engine.rules)
         }
     }
 }

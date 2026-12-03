@@ -3,7 +3,8 @@
 //  TrackOSC (ReceiverCore)
 //
 //  Small, pure readings of a decoded frame that apps narrate, route or map:
-//  normalised positions, raised hands, face angles, 3D distance.
+//  normalised positions, raised hands, how the body leans, how open a hand
+//  is, face angles, 3D distance.
 //  Coordinates on the wire are pixels with the origin top-left, so "higher
 //  on screen" means a smaller y.
 //
@@ -58,6 +59,56 @@ enum FrameMetrics {
         }
         return (raised(wrist: leftWristIndex, shoulder: leftShoulderIndex),
                 raised(wrist: rightWristIndex, shoulder: rightShoulderIndex))
+    }
+
+    static let leftHipIndex = 11, rightHipIndex = 12
+
+    /// How far the body leans from upright, in degrees: the line from the middle of the hips to the middle
+    /// of the shoulders, positive when it leans towards the right of the picture.
+    static func bodyLean(of pose: PoseDetection) -> Double? {
+        guard pose.joints.count > rightHipIndex else { return nil }
+        let ls = pose.joints[leftShoulderIndex], rs = pose.joints[rightShoulderIndex], lh = pose.joints[leftHipIndex], rh = pose.joints[rightHipIndex]
+        guard isVisible(ls), isVisible(rs), isVisible(lh), isVisible(rh) else { return nil }
+        let across = Double(ls.x + rs.x - lh.x - rh.x) / 2, up = Double(lh.y + rh.y - ls.y - rs.y) / 2
+        guard abs(across) + abs(up) > 1e-6 else { return nil }
+        return atan2(across, up) * 180 / .pi
+    }
+
+    /// The slope of the shoulder line in degrees, read left to right across the picture whichever way the
+    /// person faces: positive when the shoulder on the right of the picture is the lower one.
+    static func shoulderTilt(of pose: PoseDetection) -> Double? {
+        guard pose.joints.count > rightShoulderIndex else { return nil }
+        var a = pose.joints[leftShoulderIndex], b = pose.joints[rightShoulderIndex]
+        guard isVisible(a), isVisible(b) else { return nil }
+        if a.x > b.x { swap(&a, &b) }
+        guard b.x - a.x > 1e-6 || abs(b.y - a.y) > 1e-6 else { return nil }
+        return atan2(Double(b.y - a.y), Double(b.x - a.x)) * 180 / .pi
+    }
+
+    // MARK: - Hands (21 joints)
+
+    /// How open a hand is, from 0 (a fist) to 1 (fingers straight): how far the four fingertips are from
+    /// the wrist, measured against the knuckles' distance from it, so it does not depend on the hand's size
+    /// in the picture.
+    static func handOpenness(of hand: HandDetection) -> Double? {
+        guard hand.joints.count >= 21 else { return nil }
+        let wrist = hand.joints[0]
+        guard isVisible(wrist) else { return nil }
+        func distance(_ index: Int) -> Double? {
+            let p = hand.joints[index]
+            guard isVisible(p) else { return nil }
+            return (Double(p.x - wrist.x) * Double(p.x - wrist.x) + Double(p.y - wrist.y) * Double(p.y - wrist.y)).squareRoot()
+        }
+        // Index, middle, ring and little fingers: knuckle and tip.
+        let fingers = [(5, 8), (9, 12), (13, 16), (17, 20)].compactMap { pair -> (Double, Double)? in
+            guard let knuckle = distance(pair.0), let tip = distance(pair.1) else { return nil }
+            return (knuckle, tip)
+        }
+        guard fingers.count >= 2 else { return nil }
+        let knuckles = fingers.reduce(0) { $0 + $1.0 }, tips = fingers.reduce(0) { $0 + $1.1 }
+        guard knuckles > 1e-6 else { return nil }
+        // A fist brings the tips about as far from the wrist as the knuckles; a flat hand, nearly twice as far.
+        return min(max((tips / knuckles - 1.05) / (1.85 - 1.05), 0), 1)
     }
 
     // MARK: - Face box angles

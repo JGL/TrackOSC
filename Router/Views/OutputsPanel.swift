@@ -59,6 +59,11 @@ struct OutputsPanel: View {
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             Divider()
+            Text("VTube Studio").font(.headline)
+            Text("A rule can set a VTube Studio tracking parameter; the VTube Studio tab has the connection and a table that streams values all the time. \(store.vtube.statusText)")
+                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+            Divider()
             Text("Rules file").font(.headline)
             Text(RuleStore.fileURL.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                 .font(.footnote.monospaced()).foregroundStyle(.secondary)
