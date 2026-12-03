@@ -867,7 +867,11 @@ POSEIOSC_TEAM_ID=YOURTEAMID Scripts/release.sh
 Add `--dry-run` to build/notarise without publishing, `--only A,B` to
 release only some schemes, and `--skip-notarize` for a local signing test.
 App icons are rendered from `Design/render_icons.swift` by
-`Scripts/make_appiconsets.sh`.
+`Scripts/make_appicons.sh`, which writes each Mac app's Icon Composer
+document (`<app folder>/AppIcon.icon`: a gradient fill under one
+full-bleed layer). macOS draws the icon's shape itself, so every icon is
+full size; Xcode makes the fallback icon for macOS 15 from the same
+document.
 
 ## Coordinate system
 

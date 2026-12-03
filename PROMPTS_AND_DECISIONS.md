@@ -1144,6 +1144,22 @@ halves: "Open folders and make them in-app".
   that check). Not checked here: the brush and the handles by hand,
   reloading on a save from a painting app, a recording with a character
   in it, a real drawing on paper, one of Meta's example folders.
+- **Mac app icons, full size** (asked for in a side conversation the same
+  day): Joel wanted every macOS icon full size rather than sitting small
+  in a grey box, which is how Costumes, 3D Costumes and Speaker (the
+  amber ones) were being shown. Each of the eleven Mac apps now has an
+  Icon Composer document, `<app folder>/AppIcon.icon`: the background
+  gradient as a fill in `icon.json` under one full-bleed layer holding
+  the figure, the arcs and the badge, so macOS draws the icon's shape
+  itself instead of being handed a ready-made squircle picture to
+  recognise. The Mac `AppIcon.appiconset` folders are gone (the asset
+  catalogues stay); the iOS icon is untouched. `Design/render_icons.swift`
+  also writes the transparent layer and prints each gradient;
+  `Scripts/make_appicons.sh` replaces `make_appiconsets.sh` and renders
+  the README's `Images/icon-mac-*.png` from the documents with Icon
+  Composer's `ictool`. XcodeGen picks the document up as a resource with
+  no change to `project.yml`, and Xcode still makes a fallback
+  `AppIcon.icns` for macOS 15. All eleven Mac apps build with it.
 - Versions to 1.12.0 (build 17); no sender change, so no App Store upload.
 
 ## Verification record (2026-07-28)
