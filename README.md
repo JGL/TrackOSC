@@ -206,6 +206,11 @@ message rates, camera info, and a live log.</em></p>
 <p align="center"><em>TrackOSC 3D Costumes: the mannequin, the blocks and the rigged Blocky model on the same 3D pose.</em></p>
 
 <p align="center">
+  <img src="Images/screenshot-mac-costumes3d-rigs.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with a block figure mid-turn: one rigged with Mixamo's joint names in an A-pose and centimetres, one with Blender Rigify's names and Z up, each with the Rig tab listing which joint was found for every bone and whether by name or by shape, and one mirrored with the Display tab open">
+</p>
+<p align="center"><em>Any humanoid rig: the same figure with Mixamo's names and with Rigify's, the Rig tab showing how each bone was found, and the stage mirrored.</em></p>
+
+<p align="center">
   <img src="Images/screenshot-ios-sender.jpg" width="28%" alt="TrackOSC on iPhone tracking a person's face and a peace-sign hand gesture, with face box, jawline contour and landmarks in blue, hand skeleton in orange, body pose in green, and the detector chips along the bottom">
   &nbsp;&nbsp;
   <img src="Images/screenshot-processing-receiver.png" width="44%" alt="The TrackOSC Processing receiver sketch drawing the received face landmarks, jawline contour, hand skeleton, body pose, and a recognised-text box on a black canvas with coordinate guides">
@@ -369,7 +374,8 @@ outlines, a rocking horizon and a rectangle in perspective. Options:
 head shakes, hops, arms going up and down and a slow turn on the spot
 that crosses the shoulders (good for bending and physics); `--back`
 stands the figure with its back to the camera; `--people N` sends N
-figures side by side, each with its own face. Without Xcode,
+figures side by side, each with its own face; `--turn` turns the 3D
+figure right round on the spot every eight seconds. Without Xcode,
 `python3 Examples/Python/trackosc_testsend.py` sends a simpler version of
 the scene (one figure, a ring for a face).
 
@@ -884,32 +890,52 @@ parts on a drawing.
 
 The 3D sibling of Costumes, for `/poses3d/arr` (turn on **3D Body** on
 the sender). Three ways to dress the pose. A **rigged model** (`.usdz`,
-`.usd`, `.usda`, `.usdc` or `.reality`) whose skeleton follows Apple's
-motion-capture rig: the 91 joints named `root`, `hips_joint`,
-`spine_1_joint` … `left_forearm_joint`, `right_upLeg_joint` and so on, in
-Apple's hierarchy, T-posed with +Y up, facing +Z, the left hand along +X
-and each joint's +X pointing down its bone. That is the rig ARKit's body
-tracking drives, so a model made for it, Apple's own Biped Robot, a
-renamed Mixamo rig or anything from Maya, Blender or Cinema 4D via
-Reality Converter works here; TrackOSC drives the hips, spine, neck,
-head, shoulders, arms, hands, legs and feet by forward kinematics (each
-bone is aimed along the live joint pair in its parent's frame, the hips
-and spine also take the hip and shoulder lines for yaw and twist, the
-model keeps its own bone lengths and is scaled to the person's height,
-and only the hips translate), and the **Rig** tab lists any joints that
-are missing. A **folder of parts** needs no rigging: one model per bone
-named `torso`, `head`, `forearm-left`, `shin-right` and so on, each laid
-along its bone by its longest axis and scaled to the bone's length. And
-the built-in **Mannequin** (capsules) and **Blocks** show something the
-moment 3D poses arrive. `Blocky.usda`, bundled, is a hand-written rigged
-model on the exact rig, readable in a text editor. The stage is the
-Receiver's 3D stage: metres, a floor that settles under the lowest
-ankle, an axis gnomon and camera marker at the origin, drag to orbit
-and pinch to zoom; several people each get a costume, the same or
-cycling through the library, fading when they leave. The rig maths is
-the `Costume3DCore` package (`cd Costume3DCore && swift test`), and
-`swift run costume3d-blocky out.usda` writes the example model. The
-models README is in `Costumes3D/Resources/README.md`.
+`.usd`, `.usda`, `.usdc` or `.reality`) on **any humanoid skeleton**: the
+app works out which joint is which bone from the joints' names and the
+skeleton's shape, so a Mixamo character, an Unreal mannequin, a Blender
+Rigify rig, a VRoid avatar or Apple's own motion-capture rig converted to
+USDZ (Reality Converter, or Blender's USD export) works as it comes, with
+no renaming. Limbs, hands and the head are found by name (`LeftForeArm`,
+`lowerarm_l`, `forearm.L`, `J_Bip_L_LowerArm`, `left_forearm_joint`,
+`Left Elbow` …); the trunk by shape: the hips are the joint above both
+legs, the spine runs up to the joint both arms hang from, however many
+joints that is, and the neck from there to the head. The **Rig** tab shows
+which joint was taken for each bone and how it was found, with a menu per
+bone to choose another, **Swap left and right** for a model built the
+other way round, and what is missing; choices are kept in a small file
+beside the model (`<model file>.trackosc.json`). The rest pose can be a
+T-pose or an A-pose, the bones' own axes can lie any way, and the file
+can be in metres or centimetres, Y up or Z up. TrackOSC then poses the
+hips, spine, neck, head, arms, legs and feet by forward kinematics: the
+trunk takes a whole frame at each end (the spine with the hip line below,
+with the shoulder line above) blended along the spine, so yaw and twist
+follow; each limb bone is carried by its parent and swung onto the live
+direction, and a bent elbow or knee sets the upper bone's twist; the model
+keeps its own bone lengths, is scaled to the person's height, and only
+the hips translate. Every skinned mesh in the file is driven (hair,
+clothes and eyes are often separate meshes). A **folder of parts** needs
+no rigging: one model per bone named `torso`, `head`, `forearm-left`,
+`shin-right` and so on, each laid along its bone by its longest axis and
+scaled to the bone's length. And the built-in **Mannequin** (capsules)
+and **Blocks** show something the moment 3D poses arrive. `Blocky.usda`,
+bundled, is a hand-written rigged model readable in a text editor, and
+`cd Costume3DCore && swift run costume3d-blocky --scheme mixamo --pose a
+--axes y --units cm out.usda` writes the same figure as other tools would
+have rigged it (schemes `apple`, `mixamo`, `unreal`, `rigify`, `vroid`;
+`--pose t|a`; `--axes x|y|random`; `--units m|cm`; `--up y|z`), for
+trying a convention without anyone's artwork. The stage is the Receiver's
+3D stage: metres, a floor that settles under the lowest ankle, an axis
+gnomon and camera marker at the origin, drag to orbit and pinch to zoom;
+several people each get a costume, the same or cycling through the
+library, keep it when the sender lists them in another order, and fade
+when they leave. The rig maths is the `Costume3DCore` package (`cd
+Costume3DCore && swift test`). The models README is in
+`Costumes3D/Resources/README.md`.
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes3d-rigs.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with a block figure mid-turn: one rigged with Mixamo's joint names in an A-pose and centimetres, one with Blender Rigify's names and Z up, each with the Rig tab listing which joint was found for every bone and whether by name or by shape, and one mirrored with the Display tab open">
+</p>
+<p align="center"><em>Any humanoid rig: the same figure with Mixamo's names and with Rigify's, the Rig tab showing how each bone was found, and the stage mirrored.</em></p>
 
 ### Hiding the video
 
@@ -1226,8 +1252,10 @@ CostumeCore/           Swift package: SVG-subset parser (XMLParser, path grammar
 Costumes/              macOS costumes app (library with folder bookmarks and hot reload,
                        Canvas stage, mp4 recorder, character maker window, bundled
                        costumes, a bundled character and recipe README)
-Costume3DCore/         Swift package: Apple's 91-joint motion-capture rig table, T-pose rest,
-                       17-joint retargeting, FK solver, parts maths, USDA writer, tests
+Costume3DCore/         Swift package: reading joint names and finding a humanoid's bones in
+                       any skeleton, rest-pose analysis, the solver that poses it from 17
+                       joints, Apple's 91-joint rig table, parts maths, USDA writer,
+                       example rigs in other tools' conventions, tests
 Costumes3D/            macOS 3D costumes app (RealityKit stage shared with the Receiver,
                        rigged/parts/primitive costume entities, library, Blocky.usda)
 Examples/              Receiver examples: Processing, Python, p5.js, TouchDesigner,

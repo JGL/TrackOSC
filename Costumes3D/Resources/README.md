@@ -5,20 +5,41 @@ Body** on the sender):
 
 1. **Mannequin** – built in. Capsules on every bone; works the moment 3D
    poses arrive. **Blocks** is the same idea with boxes.
-2. **A rigged model** (`.usdz`, `.usd`, `.usda`, `.usdc`, `.reality`)
-   whose skeleton follows Apple's motion-capture rig: the 91 joints named
-   `root`, `hips_joint`, `spine_1_joint` … `left_forearm_joint`,
-   `right_upLeg_joint` and so on, in Apple's hierarchy, rigged in a T-pose
-   with +Y up, facing +Z, the character's left hand along +X and each
-   joint's +X pointing down its bone. That is the rig ARKit's body
-   tracking drives, so any model made for it (or Apple's own Biped Robot,
-   from developer.apple.com/sample-code/ar/Biped-Robot.zip) works here.
-   Rig in Maya, Blender or Cinema 4D, or rename a Mixamo rig; Reality
-   Converter turns GLTF, USD and FBX into USDZ. TrackOSC drives the hips,
-   spine, neck, head, shoulders, arms, hands, legs and feet; the rest can
-   stay unskinned. The **Rig** tab lists any joints that are missing.
-   `Blocky.usda` here is a hand-made example on the exact rig: open it in
-   a text editor to see the joint list and bind transforms.
+2. **A rigged model** (`.usdz`, `.usd`, `.usda`, `.usdc`, `.reality`) on
+   any humanoid skeleton. You do not have to rename anything: the app
+   reads the joints' names and the skeleton's shape and works out which
+   joint is which bone.
+   - **Names it reads**: Mixamo (`mixamorig:LeftForeArm`, also without
+     the prefix, as Ready Player Me had them), Unreal (`lowerarm_l`),
+     Blender's Rigify (`DEF-forearm.L`), VRoid (`J_Bip_L_LowerArm`),
+     Apple's motion-capture rig (`left_forearm_joint`) and plain names
+     (`Left Elbow`, `L_Wrist`, `Thigh.R`). Left and right can be written
+     out, or be an `L`/`R` at either end of the name.
+   - **The trunk is found by shape**, not by name: the hips are the joint
+     above both legs, the spine runs from there to the joint both arms
+     hang from (one joint or seven), and the neck from there to the head.
+   - **The rest pose** can be a T-pose or an A-pose. The bones' own axes
+     can lie any way. The file can be in metres or centimetres, with Y or
+     Z up.
+   - **Getting a USDZ**: Reality Converter (free from Apple) turns glTF,
+     USD and FBX files into USDZ; Blender exports USD directly. A Mixamo
+     character downloaded as FBX and passed through Reality Converter
+     works as it is.
+   - **The Rig tab** lists which joint was taken for each bone and how it
+     was found (by name, by shape, or chosen by you). If one is wrong,
+     pick another from its menu; if the model moves the wrong arm, use
+     **Swap left and right**. Your choices are kept in a small file
+     beside the model, `<model file>.trackosc.json`, so they travel with
+     it; **Forget My Choices** removes it.
+   - **What is driven**: hips, spine, neck, head, arms, legs and feet,
+     on every skinned mesh in the file. The model keeps its own bone
+     lengths and is scaled to the wearer's height. Fingers, the face and
+     hair do not move yet.
+   - `Blocky.usda` here is a hand-made example on Apple's rig: open it in
+     a text editor to see the joint list and bind transforms. The same
+     figure in other tools' conventions comes from
+     `cd Costume3DCore && swift run costume3d-blocky --scheme mixamo --pose a --axes y --units cm out.usda`
+     (schemes `apple`, `mixamo`, `unreal`, `rigify`, `vroid`).
 3. **A folder of parts** – no rigging at all. Put one model per bone in a
    folder, named `torso`, `neck`, `head`, `upperArm-left`, `forearm-left`,
    `hand-left`, `thigh-left`, `shin-left`, `foot-left` (and `-right`),

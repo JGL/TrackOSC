@@ -2,85 +2,23 @@
 //  FKSolver.swift
 //  Costume3DCore
 //
-//  Forward kinematics of rotations: for every driven joint, aim the rig's
-//  bone (+X in Apple's convention) along the live direction from the
-//  17-joint stream, expressed in the solved parent's frame, so the rig
-//  keeps its own bone lengths and any proportions work. The hips, spine,
-//  neck and head also take a side vector (the hip or shoulder line) so
-//  the body's yaw and twist follow; limbs use the minimal rotation. Only
-//  the hips translate. Rotations are smoothed with slerp; a missing body
-//  holds its last pose.
+//  Poses a rig from the 17 live joints by forward kinematics of
+//  rotations, so the model keeps its own bone lengths and any proportions
+//  work. The trunk takes a whole frame at each end (the spine with the hip
+//  line below, with the shoulder line above) and blends between them along
+//  however many spine bones there are, so yaw and twist follow. Each limb
+//  bone is carried by its solved parent and then swung onto the live
+//  direction, so a body that turns right round takes its arms with it; a
+//  bent elbow or knee also sets the upper bone's twist, the lower bone
+//  being a hinge. Only the hips translate. Rotations are smoothed with
+//  slerp; a missing body holds its last pose.
 //
 
 import Foundation
 import simd
 
-/// What a driven joint should do this frame.
-public struct BoneTarget: Sendable {
-    /// Unit direction the bone's +X should point along, in scene space.
-    public var direction: SIMD3<Float>
-    /// Optional unit vector the bone's +Y should lean towards, for yaw and twist. In Apple's rest
-    /// convention (+X up the spine, +Z forward) a spine joint's +Y points to the character's right.
-    public var side: SIMD3<Float>?
-    public init(direction: SIMD3<Float>, side: SIMD3<Float>? = nil) {
-        self.direction = direction
-        self.side = side
-    }
-}
-
 public enum Retarget17 {
-    /// Bone targets for Apple's rig from the 17 joints.
-    public static func targets(for live: Live3D) -> [String: BoneTarget] {
-        let j = live.joints
-        guard j.count >= 17 else { return [:] }
-        func dir(_ a: Int, _ b: Int) -> SIMD3<Float>? {
-            let d = j[b] - j[a]
-            let l = simd_length(d)
-            return l > 1e-4 ? d / l : nil
-        }
-        var t: [String: BoneTarget] = [:]
-        let hipSide = dir(Body3D.leftHip, Body3D.rightHip)
-        let shoulderSide = dir(Body3D.leftShoulder, Body3D.rightShoulder)
-        if let up = dir(Body3D.root, Body3D.centerShoulder) {
-            t["hips_joint"] = BoneTarget(direction: up, side: hipSide)
-            for i in 1...7 {
-                let f = Float(i - 1) / 6
-                var side: SIMD3<Float>?
-                if let h = hipSide, let s = shoulderSide { side = simd_normalize(h * (1 - f) + s * f) } else { side = hipSide ?? shoulderSide }
-                t["spine_\(i)_joint"] = BoneTarget(direction: up, side: side)
-            }
-        }
-        if let neck = dir(Body3D.centerShoulder, Body3D.centerHead) {
-            for i in 1...4 { t["neck_\(i)_joint"] = BoneTarget(direction: neck, side: shoulderSide) }
-        }
-        if let head = dir(Body3D.centerHead, Body3D.topHead) {
-            t["head_joint"] = BoneTarget(direction: head, side: shoulderSide)
-        }
-        for (side, shoulder, elbow, wrist, hip, knee, ankle) in [
-            ("left", Body3D.leftShoulder, Body3D.leftElbow, Body3D.leftWrist, Body3D.leftHip, Body3D.leftKnee, Body3D.leftAnkle),
-            ("right", Body3D.rightShoulder, Body3D.rightElbow, Body3D.rightWrist, Body3D.rightHip, Body3D.rightKnee, Body3D.rightAnkle),
-        ] {
-            if let d = dir(Body3D.centerShoulder, shoulder) { t["\(side)_shoulder_1_joint"] = BoneTarget(direction: d) }
-            if let d = dir(shoulder, elbow) { t["\(side)_arm_joint"] = BoneTarget(direction: d) }
-            if let d = dir(elbow, wrist) {
-                t["\(side)_forearm_joint"] = BoneTarget(direction: d)
-                t["\(side)_hand_joint"] = BoneTarget(direction: d)
-            }
-            if let d = dir(hip, knee) { t["\(side)_upLeg_joint"] = BoneTarget(direction: d) }
-            if let d = dir(knee, ankle) {
-                t["\(side)_leg_joint"] = BoneTarget(direction: d)
-                // Feet: keep flat, pointing forward relative to the hips.
-                if let h = hipSide, let up = dir(Body3D.root, Body3D.centerShoulder) {
-                    let forward = simd_normalize(simd_cross(up, h))
-                    let flat = forward - SIMD3<Float>(0, 1, 0) * forward.y
-                    if simd_length(flat) > 1e-4 { t["\(side)_foot_joint"] = BoneTarget(direction: simd_normalize(flat)) }
-                }
-            }
-        }
-        return t
-    }
-
-    /// Model-space height of a rest pose from the top of the head to the lowest joint.
+    /// Model-space height of Apple's rest pose from the top of the head to the lowest joint.
     public static func restHeight(_ rest: RestPose) -> Float {
         let world = rest.worldTransforms().positions
         guard let top = rest.index(of: "head_joint") else { return 1.6 }
@@ -105,40 +43,101 @@ public struct FKSolver: Sendable {
     public var smoothing: Float = 0.06
     private var previous: FKResult?
     private var lastLive: Live3D?
+    private var cached: HumanoidRig?
     public init() {}
 
     public mutating func reset() { previous = nil; lastLive = nil }
 
-    /// Solve the rest pose against a live body. Passing nil holds the last pose.
+    /// Solve a rest pose whose bones are found by name. Passing nil holds the last pose.
     public mutating func solve(rest: RestPose, live: Live3D?, deltaTime: Float) -> FKResult? {
-        guard let live = live ?? lastLive else { return previous }
+        if cached == nil || cached?.rest.paths != rest.paths { cached = HumanoidRig(rest: rest) }
+        guard let rig = cached else { return nil }
+        return solve(rig: rig, live: live, deltaTime: deltaTime)
+    }
+
+    public mutating func solve(rig: HumanoidRig, live: Live3D?, deltaTime: Float) -> FKResult? {
+        guard let live = live ?? lastLive, live.joints.count >= 17 else { return previous }
         lastLive = live
-        let targets = Retarget17.targets(for: live)
-        let restWorld = rest.worldTransforms()
-        let scale = live.bodyHeight > 0.5 ? live.bodyHeight / Retarget17.restHeight(rest) : 1
-        var local = rest.localRotations
-        var world = restWorld.rotations
-        for i in 0..<rest.count {
-            let name = AppleRig.name(fromPath: rest.paths[i])
-            let p = rest.parents[i]
-            let parentWorld = p >= 0 ? world[p] : simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
-            if let target = targets[name] {
-                let restX = restWorld.rotations[i].act(SIMD3<Float>(1, 0, 0))
-                let delta: simd_quatf
-                if let side = target.side {
-                    // Full frame: X along the bone, Y towards the side vector.
-                    let restY = restWorld.rotations[i].act(SIMD3<Float>(0, 1, 0))
-                    let restFrame = Self.frame(x: restX, yHint: restY)
-                    let liveFrame = Self.frame(x: target.direction, yHint: side)
-                    delta = liveFrame * restFrame.inverse
-                } else {
-                    delta = Self.rotation(from: restX, to: target.direction)
-                }
-                let desiredWorld = delta * restWorld.rotations[i]
-                local[i] = simd_normalize(parentWorld.inverse * desiredWorld)
-            }
-            world[i] = p >= 0 ? parentWorld * local[i] : local[i]
+        let rest = rig.rest
+        let j = live.joints
+        func direction(_ a: Int, _ b: Int) -> SIMD3<Float>? {
+            let d = j[b] - j[a]
+            let l = simd_length(d)
+            return l > 1e-4 ? d / l : nil
         }
+        let identity = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+
+        // The trunk: how the body's frame at the hips and at the chest has turned from the rest pose.
+        let wholeUp = direction(Body3D.root, Body3D.centerShoulder)
+        let lowerUp = direction(Body3D.root, Body3D.spine) ?? wholeUp
+        let upperUp = direction(Body3D.spine, Body3D.centerShoulder) ?? wholeUp
+        let hipLine = direction(Body3D.rightHip, Body3D.leftHip), shoulderLine = direction(Body3D.rightShoulder, Body3D.leftShoulder)
+        var hipsTurn = identity, chestTurn = identity
+        if let lowerUp, let line = hipLine ?? shoulderLine { hipsTurn = HumanoidRig.frame(up: lowerUp, left: line) * rig.hipsFrameInverse }
+        if let upperUp, let line = shoulderLine ?? hipLine { chestTurn = HumanoidRig.frame(up: upperUp, left: line) * rig.chestFrameInverse }
+        var headTurn = chestTurn
+        if let headUp = direction(Body3D.centerHead, Body3D.topHead), let line = shoulderLine ?? hipLine {
+            headTurn = HumanoidRig.frame(up: headUp, left: line) * rig.chestFrameInverse
+        }
+        // Feet stay flat, turned to the hips' heading.
+        var footTurn = hipsTurn
+        if let line = hipLine ?? shoulderLine {
+            let flat = SIMD3<Float>(line.x, 0, line.z)
+            if simd_length(flat) > 1e-4 { footTurn = HumanoidRig.frame(up: SIMD3<Float>(0, 1, 0), left: flat) * rig.hipsFrameInverse }
+        }
+
+        var wanted: [Int: simd_quatf] = [rig.hips: hipsTurn * rig.restRotations[rig.hips]]
+        let spine = rig.map.spineChain
+        for (k, joint) in spine.enumerated() {
+            wanted[joint] = simd_slerp(hipsTurn, chestTurn, Float(k + 1) / Float(spine.count)) * rig.restRotations[joint]
+        }
+        if spine.isEmpty, let wholeUp, let h = hipLine, let s = shoulderLine {
+            // No spine bones: the hips stand for the whole trunk.
+            wanted[rig.hips] = HumanoidRig.frame(up: wholeUp, left: simd_normalize(h + s)) * rig.hipsFrameInverse * rig.restRotations[rig.hips]
+        }
+        let neck = rig.map.neckChain
+        for (k, joint) in neck.enumerated() {
+            wanted[joint] = simd_slerp(chestTurn, headTurn, Float(k + 1) / Float(neck.count + 1)) * rig.restRotations[joint]
+        }
+        if let head = rig.head { wanted[head] = headTurn * rig.restRotations[head] }
+        for foot in rig.feet { wanted[foot] = footTurn * rig.restRotations[foot] }
+
+        var limbOf: [Int: (limb: HumanoidRig.Limb, isUpper: Bool)] = [:]
+        for limb in rig.limbs { limbOf[limb.upper] = (limb, true); limbOf[limb.lower] = (limb, false) }
+
+        var local = rest.localRotations
+        var world = [simd_quatf](repeating: identity, count: rest.count)
+        for i in 0..<rest.count {
+            let p = rest.parents[i]
+            let parentWorld = p >= 0 ? world[p] : rest.rootRotation
+            let carried = parentWorld * rest.localRotations[i]
+            var result = carried
+            if let (limb, isUpper) = limbOf[i] {
+                let liveUpper = direction(limb.liveTop, limb.liveMiddle), liveLower = direction(limb.liveMiddle, limb.liveEnd)
+                if let aim = isUpper ? liveUpper : liveLower {
+                    let restAim = isUpper ? limb.restUpper : limb.restLower
+                    // Carried by the parent, then swung the short way onto the live direction.
+                    let carriedAim = carried.act(rig.restRotations[i].inverse.act(restAim))
+                    result = Self.rotation(from: carriedAim, to: aim) * carried
+                    // A bent limb says which way its hinge faces, which fixes the twist.
+                    if let liveUpper, let liveLower {
+                        let hinge = simd_cross(liveUpper, liveLower)
+                        let bend = simd_length(hinge)
+                        let weight = Self.smoothstep(0.087, 0.342, bend)   // 5° to 20°
+                        if weight > 0 {
+                            let inPlane = HumanoidRig.hingeFrame(along: aim, axis: hinge) * HumanoidRig.hingeFrame(along: restAim, axis: limb.restHinge).inverse * rig.restRotations[i]
+                            result = simd_slerp(result, inPlane, weight)
+                        }
+                    }
+                }
+            } else if let turned = wanted[i] {
+                result = turned
+            }
+            world[i] = simd_normalize(result)
+            local[i] = simd_normalize(parentWorld.inverse * world[i])
+        }
+
+        let scale = live.bodyHeight > 0.5 ? live.bodyHeight / rig.restHeight : 1
         var result = FKResult(localRotations: local, hipsPosition: live.joints[Body3D.root], scale: scale, worldRotations: world)
         if let previous, previous.localRotations.count == local.count, smoothing > 0 {
             let t = min(1, deltaTime / smoothing)
@@ -150,11 +149,16 @@ public struct FKSolver: Sendable {
             // Recompute world rotations from the smoothed locals.
             for i in 0..<rest.count {
                 let p = rest.parents[i]
-                result.worldRotations[i] = p >= 0 ? result.worldRotations[p] * result.localRotations[i] : result.localRotations[i]
+                result.worldRotations[i] = (p >= 0 ? result.worldRotations[p] : rest.rootRotation) * result.localRotations[i]
             }
         }
         previous = result
         return result
+    }
+
+    static func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
     }
 
     /// Minimal rotation taking unit `a` to unit `b`.
@@ -167,17 +171,5 @@ public struct FKSolver: Sendable {
             return simd_quatf(angle: .pi, axis: simd_normalize(axis))
         }
         return simd_normalize(simd_quatf(from: a, to: b))
-    }
-
-    static func frame(x: SIMD3<Float>, yHint: SIMD3<Float>) -> simd_quatf {
-        let xAxis = simd_normalize(x)
-        var yAxis = yHint - xAxis * simd_dot(yHint, xAxis)
-        if simd_length(yAxis) < 1e-4 {
-            let alt = abs(xAxis.z) < 0.9 ? SIMD3<Float>(0, 0, 1) : SIMD3<Float>(0, 1, 0)
-            yAxis = alt - xAxis * simd_dot(alt, xAxis)
-        }
-        yAxis = simd_normalize(yAxis)
-        let zAxis = simd_cross(xAxis, yAxis)
-        return simd_quatf(simd_float3x3(columns: (xAxis, yAxis, zAxis)))
     }
 }

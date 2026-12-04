@@ -1265,6 +1265,115 @@ his Mac for the real check.
   files as in the gallery at the top, which stays.
 - Versions to 1.13.0 (build 18); no sender change, so no App Store upload.
 
+## 3D Costumes plan (2026-12-03) and v1.14 – any humanoid rig (2026-12-04)
+
+With the four 2D and Router stages merged, Joel said "let's plan the 3D
+Costumes work". Asked what the app should open, what should move and what
+the stage should gain, he chose everything on offer: **formats** VRM, any
+rigged glTF/GLB, Mixamo's `.dae` directly and any USD rig; **movement**
+hair and clothes physics, the face, fingers and feet on the floor;
+**stage** recording, lighting and shadow, a backdrop and camera views;
+staged, "formats first". The plan is five stages, one pull request each:
+1.14 any rig, 1.15 glTF/VRM/Collada, 1.16 head, face and fingers, 1.17
+spring bones and feet, 1.18 the stage. "Any rig" comes first because
+every later format relies on it. FBX stays out: no Apple framework reads
+it. Ready Player Me, which would once have been on the list, shut its
+service in January 2026; its files are ordinary GLB.
+
+**Experiments first (stage 0, throwaway code).** RealityKit only loads
+USD, has no documentation in its interface file and cannot be tested
+headless, so six questions were settled in a debug scene before anything
+was built on them:
+
+- A skinned mesh built in code works: `MeshResource.Contents` → `Model` →
+  `Part` with `skeletonID` and `jointInfluences` (a flat buffer, vertex by
+  vertex). `jointNames` come back as the plain names given, and
+  `jointTransforms` start at the rest pose.
+- Blend shapes work on the same part as skinning
+  (`setBlendShapeOffsets`); `BlendShapeWeightsComponent.weightSet` has one
+  entry per part, and its weight names are not in the order they were
+  added, so weights must be looked up by name.
+- 300 joints are fine and eight influences per vertex are accepted; a
+  mesh of 50,002 vertices with 200 joints and 50 targets is built off the
+  main actor in 66 ms.
+- Textures: RealityKit's v runs the other way from glTF's (use 1 − v);
+  the default sampler repeats and filters; `.transparent` blending uses
+  the texture's alpha; `opacityThreshold` gives a dithered cut-out;
+  `faceCulling = .back` works.
+- `RealityRenderer` draws skinned, unlit and `OpacityComponent`-faded
+  entities into a Metal texture in a few milliseconds, so recording that
+  way is viable. Colours come out tone-mapped and lit materials were not
+  confirmed: stage 5 details.
+- So glTF and VRM can be loaded natively in stage 2. The fallback had been
+  to convert them to USD text on the fly.
+
+Two things found on the way: **Mirror turned the 3D stage black** (an
+existing bug: the camera was a child of the entity that was scaled by
+−1), and a launch gotcha: a bare `--flag` followed by `-key value` leaves
+a stray argument that AppKit takes for a file to open, and the app then
+opens no window, so checking flags always carry a value.
+
+**v1.14, stage 1.**
+
+- **Finding the bones** (`HumanBone`, `JointNameParser`, `HumanoidMap`).
+  Names are read as a person would read them: path and namespace dropped,
+  the tool's prefix dropped (`mixamorig:`, `DEF-`, `J_Bip_`, `_joint`),
+  split into words, the side found (written out, or a single L or R at
+  either end), helper joints set aside (twist, IK, ends, hair). Limbs,
+  hands, head, eyes and fingers go by those words. The trunk goes by
+  shape instead: hips = the joint above both legs, spine = up to the
+  joint both arms hang from, neck = from there to the head. One rule then
+  covers Mixamo's three spine joints, Apple's seven and Rigify, which
+  calls the whole column "spine". "Arm" and "leg" on their own are upper
+  in some rigs and lower in others, so they fill whichever place is
+  empty. A file's own map (VRM, next stage) beats the names, and a
+  person's choice beats both. The canonical bone names are VRM 1.0's, so
+  that map can cross between packages as strings.
+- **Posing without assumptions** (`HumanoidRig`, `FKSolver`). The old
+  solver aimed each joint's +X down the bone, which only Apple's rig
+  guarantees. Now each bone's rest direction is measured towards its
+  mapped child, and the body's rest frame from the hips to the top of the
+  spine and across the legs and the arms; so axes, A-pose or T-pose,
+  units and up axis stop mattering. The trunk takes a whole frame at each
+  end, blended along the spine. A limb bone is first carried by its
+  solved parent and then swung the short way onto the live direction
+  (before, limbs were aimed from the rest pose in world space, so a body
+  turned right round flipped its arms); when the elbow or knee is bent
+  enough to define a plane, that plane also sets the upper bone's twist
+  and the lower bone is a hinge. `FKSolver`'s public surface, `AppleRig`,
+  `Blocky.usda` and the four existing solver tests are unchanged.
+- **App.** Every skinned mesh in a file is driven (only the first was);
+  the skeleton's place inside the file (centimetres, Z up, a turned
+  parent) is carried into the rest pose; wearers keep their identity by
+  where their hips were rather than by their place in the sender's list;
+  the stage has a mirrored group that the camera is not in, which fixes
+  Mirror; the Rig tab is a table of bone, joint and how it was found,
+  with a menu per bone, Swap left and right and Forget My Choices, the
+  choices kept in `<model file>.trackosc.json` beside the model (or in
+  Application Support for a model the app cannot write beside).
+- **Fixtures instead of other people's models.** `ExampleRig` writes
+  Blocky as Mixamo, Unreal, Rigify or VRoid would have rigged it (in the
+  form those names take in a USD file, which cannot hold ":" or "."), in
+  a T-pose or an A-pose, with bone axes along X, along Y or arbitrary, in
+  metres or centimetres, Y up or Z up; `costume3d-blocky` has options for
+  each. The test sender gains `--turn`.
+- Verified: 23 Costume3DCore tests (13 new: 45 names across the tools;
+  all five schemes mapped completely, helpers left out, the scheme
+  recognised; odd and plain names; a stated map and a person's choices
+  taking precedence, the file round trip; swapped sides noticed and
+  swapped back; every one of 720 rig variants landing its joints within
+  2 cm of Apple's rig in three poses; live directions reached; a full
+  turn in 2° steps with the arm never turning on the chest; a bent elbow
+  setting the upper arm's twist; 0, 1, 3 and 7 spine joints; no hips, no
+  pose), and live with `poseiosc-testsend --turn`: Blocky and the Mixamo
+  (A-pose, centimetres, +Y bones), Unreal (arbitrary axes), Rigify (Z up)
+  and VRoid (centimetres, Z up) variants upright, the right size, on the
+  floor and following the turn; Mirror on; two bones chosen by hand and
+  forgotten again (scripted for the check, not left in).
+- Not checked here: a real Mixamo, Unreal or Blender export (the app's
+  menus by hand, and names the tables have not met); several people.
+- Versions to 1.14.0 (build 19); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for

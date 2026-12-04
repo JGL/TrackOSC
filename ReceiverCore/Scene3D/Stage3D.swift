@@ -8,6 +8,11 @@
 //  origin. Units are metres straight from /poses3d/arr; Vision's
 //  camera-relative space and RealityKit's are both right-handed, y up.
 //
+//  Two groups hang off the root. The camera stays in the root itself, so
+//  it is never mirrored (a camera under a mirrored parent sees nothing);
+//  `content` holds what can be mirrored: the floor, the gnomon and
+//  `figures`, where costumes go.
+//
 
 import AppKit
 import RealityKit
@@ -30,11 +35,24 @@ final class Stage3D {
 
     let root = Entity()
     let camera = PerspectiveCamera()
+    /// Everything that mirrors together.
+    let content = Entity()
+    /// Where costumes are added.
+    let figures = Entity()
     private let floor = Entity()
+    private let gnomon = Entity()
     private var floorY: Float = -1.2
 
+    /// Flip left and right, like a mirror on the wall.
+    var isMirrored = false { didSet { content.scale.x = isMirrored ? -1 : 1 } }
+    var showsGnomon = true { didSet { gnomon.isEnabled = showsGnomon } }
+    var showsFloor = true { didSet { floor.isEnabled = showsFloor } }
+
     init(showGnomon: Bool = true) {
-        root.addChild(floor)
+        root.addChild(content)
+        content.addChild(floor)
+        content.addChild(gnomon)
+        content.addChild(figures)
         buildFloor()
         if showGnomon { buildGnomonAndCameraMarker() }
         camera.camera.near = 0.05
@@ -101,13 +119,13 @@ final class Stage3D {
             let size = SIMD3<Float>(girth, girth, girth) + direction * (length - girth)
             let axis = ModelEntity(mesh: .generateBox(size: size), materials: [UnlitMaterial(color: color)])
             axis.position = direction * (length / 2)
-            root.addChild(axis)
+            gnomon.addChild(axis)
         }
         let marker = ModelEntity(
             mesh: .generateBox(size: SIMD3<Float>(0.08, 0.05, 0.03)),
             materials: [UnlitMaterial(color: NSColor(white: 0.75, alpha: 1))]
         )
-        root.addChild(marker)
+        gnomon.addChild(marker)
     }
 }
 

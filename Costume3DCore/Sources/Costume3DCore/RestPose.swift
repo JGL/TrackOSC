@@ -17,6 +17,11 @@ public struct RestPose: Sendable {
     public var parents: [Int]
     public var localRotations: [simd_quatf]
     public var localTranslations: [SIMD3<Float>]
+    /// Where the skeleton sits in the costume's own space: a file in centimetres, with Z up, or with its
+    /// skeleton under a turned or scaled parent, comes out upright and in the file's units × `rootScale`.
+    public var rootRotation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+    public var rootScale: Float = 1
+    public var rootTranslation = SIMD3<Float>.zero
 
     public init(paths: [String], parents: [Int], localRotations: [simd_quatf], localTranslations: [SIMD3<Float>]) {
         self.paths = paths
@@ -39,11 +44,11 @@ public struct RestPose: Sendable {
         for i in 0..<count {
             let p = parents[i]
             if p < 0 {
-                rotations[i] = localRotations[i]
-                positions[i] = localTranslations[i]
+                rotations[i] = rootRotation * localRotations[i]
+                positions[i] = rootTranslation + rootRotation.act(localTranslations[i] * rootScale)
             } else {
                 rotations[i] = rotations[p] * localRotations[i]
-                positions[i] = positions[p] + rotations[p].act(localTranslations[i])
+                positions[i] = positions[p] + rotations[p].act(localTranslations[i] * rootScale)
             }
         }
         return (rotations, positions)

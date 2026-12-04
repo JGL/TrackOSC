@@ -2,8 +2,9 @@
 //  CostumeEntities.swift
 //  TrackOSC 3D Costumes (macOS)
 //
-//  The three kinds of wearer as RealityKit entities: a rigged model whose
-//  joints the FK solver drives, a folder of parts hung on bones, and the
+//  The three kinds of wearer as RealityKit entities: a rigged model on any
+//  humanoid skeleton, whose joints the solver drives, a folder of parts
+//  hung on bones, and the
 //  built-in primitive costumes (mannequin capsules, blocks) that use the
 //  same parts maths without any files.
 //
@@ -22,9 +23,12 @@ protocol CostumeEntity: AnyObject {
     /// Apply a body (or hold the last one when nil). `deltaTime` in seconds.
     func update(live: Live3D?, deltaTime: Float)
     func setOpacity(_ opacity: Float)
+    /// For rigged models: which joint was taken for which bone.
+    var rigReport: RigReport? { get }
 }
 
 extension CostumeEntity {
+    var rigReport: RigReport? { nil }
     func setOpacity(_ opacity: Float) {
         root.components.set(OpacityComponent(opacity: opacity))
     }
@@ -32,83 +36,153 @@ extension CostumeEntity {
 
 // MARK: - Rigged
 
+/// What the Rig tab shows for a rigged model: which joint was taken for which bone, and why.
+struct RigReport {
+    var map: HumanoidMap
+    /// Every joint's path, parents first (what a bone can be pointed at).
+    var jointPaths: [String]
+    var override: RigOverride
+    /// Where the person's choices are kept.
+    var overrideURL: URL?
+
+    func jointName(_ bone: HumanBone) -> String? {
+        map.bones[bone].map { AppleRig.name(fromPath: jointPaths[$0]) }
+    }
+}
+
 @MainActor
 final class RiggedCostumeEntity: CostumeEntity {
     let root = Entity()
     private(set) var warnings: [String] = []
     private(set) var summary = "loading\u{2026}"
-    private var model: ModelEntity?
+    private(set) var rigReport: RigReport?
+    /// Every skinned mesh in the file, each with where its joints are in the main skeleton.
+    private var models: [(model: ModelEntity, mainIndex: [Int?])] = []
     private var rest: RestPose?
+    private var rig: HumanoidRig?
     private var solver = FKSolver()
-    private var hipsIndex: Int?
-    private var restHipsWorld = SIMD3<Float>.zero
+    private var modelURL: URL?
+    private var hasSkeleton = false
     var smoothing: Float = 0.06 { didSet { solver.smoothing = smoothing } }
 
     init() {}
 
-    /// Load a model file and find its skinned mesh.
+    /// Load a model file, find its skinned meshes and work out which joint is which bone.
     func load(url: URL) async {
+        modelURL = url
         do {
             let loaded = try await Entity(contentsOf: url)
-            guard let skinned = Self.findSkinned(in: loaded) else {
+            root.addChild(loaded)
+            var skinned: [ModelEntity] = []
+            Self.collectSkinned(in: loaded, into: &skinned)
+            guard let main = skinned.max(by: { $0.jointNames.count < $1.jointNames.count }) else {
                 // No skeleton: show it whole at the hips, scaled to the person's height.
-                root.addChild(loaded)
-                model = nil
-                warnings = ["This model has no skeleton, so it is shown whole at the hips. Rig it on Apple's motion-capture skeleton to make it move (see the README)."]
+                warnings = ["This model has no skeleton, so it is shown whole at the hips. A rigged model (any humanoid skeleton) follows the body."]
                 summary = "no skeleton"
                 return
             }
-            root.addChild(loaded)
-            model = skinned
-            let paths = skinned.jointNames
-            let transforms = skinned.jointTransforms
+            hasSkeleton = true
+            let paths = main.jointNames
+            let transforms = main.jointTransforms
+            let index = Dictionary(paths.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
             var parents: [Int] = []
-            let index = Dictionary(uniqueKeysWithValues: paths.enumerated().map { ($1, $0) })
             for path in paths {
                 let parentPath = path.split(separator: "/").dropLast().joined(separator: "/")
                 parents.append(index[parentPath] ?? -1)
             }
-            let rest = RestPose(paths: paths, parents: parents, localRotations: transforms.map(\.rotation), localTranslations: transforms.map(\.translation))
+            var rest = RestPose(paths: paths, parents: parents, localRotations: transforms.map(\.rotation), localTranslations: transforms.map(\.translation))
+            // Where the skeleton sits inside the costume: a file in centimetres or with Z up arrives turned and scaled.
+            let placement = Transform(matrix: main.transformMatrix(relativeTo: root))
+            rest.rootRotation = placement.rotation
+            rest.rootScale = max(1e-6, (abs(placement.scale.x) + abs(placement.scale.y) + abs(placement.scale.z)) / 3)
+            rest.rootTranslation = placement.translation
             self.rest = rest
-            hipsIndex = rest.index(of: "hips_joint")
-            if let hipsIndex { restHipsWorld = rest.worldTransforms().positions[hipsIndex] }
-            let (missingDriven, missingOther) = AppleRig.validate(jointPaths: paths)
-            var warnings: [String] = []
-            if hipsIndex == nil { warnings.append("No hips_joint: the model cannot be placed. Name the joints after Apple's motion-capture skeleton.") }
-            if !missingDriven.isEmpty { warnings.append("Not driven (missing): " + missingDriven.joined(separator: ", ")) }
-            if !missingOther.isEmpty { warnings.append("\(missingOther.count) optional joint\(missingOther.count == 1 ? "" : "s") missing (fingers, face, toes): fine unless you need them.") }
-            self.warnings = warnings
-            summary = "\(paths.count) joints, \(AppleRig.driven.count - missingDriven.count) driven"
+            models = skinned.map { model in (model, model.jointNames.map { index[$0] }) }
+            let overrideURL = Self.overrideURL(forModel: url)
+            let override = Self.readOverride(forModel: url)
+            rebuild(override: override, overrideURL: overrideURL)
+            if skinned.count > 1 {
+                let strangers = skinned.filter { model in model !== main && model.jointNames.contains { index[$0] == nil } }.count
+                if strangers > 0 { warnings.append("\(strangers) of the model's meshes use joints that are not in its main skeleton; those joints keep their rest pose.") }
+            }
         } catch {
             warnings = ["Could not load: \(error.localizedDescription)"]
             summary = "failed to load"
         }
     }
 
-    private static func findSkinned(in entity: Entity) -> ModelEntity? {
-        if let model = entity as? ModelEntity, !model.jointNames.isEmpty { return model }
-        for child in entity.children { if let found = findSkinned(in: child) { return found } }
-        return nil
+    private static func collectSkinned(in entity: Entity, into list: inout [ModelEntity]) {
+        if let model = entity as? ModelEntity, !model.jointNames.isEmpty { list.append(model) }
+        for child in entity.children { collectSkinned(in: child, into: &list) }
+    }
+
+    // MARK: The person's choices
+
+    /// Beside the model where that folder can be written, else in the app's own Application Support.
+    static func overrideURL(forModel url: URL) -> URL {
+        let beside = url.deletingLastPathComponent().appendingPathComponent(RigOverride.fileName(forModel: url.lastPathComponent))
+        if FileManager.default.fileExists(atPath: beside.path) || FileManager.default.isWritableFile(atPath: url.deletingLastPathComponent().path), !url.path.hasPrefix(Bundle.main.bundlePath) {
+            return beside
+        }
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        let folder = base.appendingPathComponent("TrackOSC 3D Costumes", isDirectory: true).appendingPathComponent("Rig Choices", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(RigOverride.fileName(forModel: url.lastPathComponent))
+    }
+
+    static func readOverride(forModel url: URL) -> RigOverride {
+        guard let data = try? Data(contentsOf: overrideURL(forModel: url)), let override = try? JSONDecoder().decode(RigOverride.self, from: data) else { return RigOverride() }
+        return override
+    }
+
+    /// Work the bones out again with these choices, and keep them.
+    func apply(override: RigOverride, save: Bool) {
+        guard let modelURL else { return }
+        let url = Self.overrideURL(forModel: modelURL)
+        if save {
+            if override.isEmpty { try? FileManager.default.removeItem(at: url) } else if let data = try? override.encoded() { try? data.write(to: url, options: .atomic) }
+        }
+        rebuild(override: override, overrideURL: url)
+    }
+
+    private func rebuild(override: RigOverride, overrideURL: URL?) {
+        guard let rest else { return }
+        let map = HumanoidMap.resolve(names: rest.paths, parents: rest.parents, positions: rest.worldTransforms().positions, override: override.isEmpty ? nil : override)
+        rig = HumanoidRig(rest: rest, map: map)
+        solver.reset()
+        // Back to the rest pose, so joints that are no longer driven do not keep an old turn.
+        for (model, mainIndex) in models {
+            var transforms = model.jointTransforms
+            for (k, main) in mainIndex.enumerated() where k < transforms.count { if let main { transforms[k].rotation = rest.localRotations[main] } }
+            model.jointTransforms = transforms
+        }
+        rigReport = RigReport(map: map, jointPaths: rest.paths, override: override, overrideURL: overrideURL)
+        var warnings = map.warnings
+        if rig == nil { warnings.insert("No hips were found, so the model cannot be placed on a body. Choose them in the table below.", at: 0) }
+        self.warnings = warnings
+        let driven = map.bones.keys.filter { !$0.isFinger }.count
+        summary = "\(rest.count) joints, \(driven) bones found" + (map.scheme == "plain names" ? "" : " (\(map.scheme) names)") + (models.count > 1 ? ", \(models.count) skinned meshes" : "")
     }
 
     func update(live: Live3D?, deltaTime: Float) {
-        guard let model, let rest, let hipsIndex else {
+        guard hasSkeleton, let rig else {
             // Whole model: at the root joint, scaled by height.
-            if let live {
+            if !hasSkeleton, let live {
                 let scale = live.bodyHeight > 0.5 ? live.bodyHeight / 1.7 : 1
                 root.scale = SIMD3<Float>(repeating: scale)
                 root.position = live.joints[Body3D.root] - SIMD3<Float>(0, 0.92 * scale, 0)
             }
             return
         }
-        guard let result = solver.solve(rest: rest, live: live, deltaTime: deltaTime) else { return }
-        var transforms = model.jointTransforms
-        guard transforms.count == result.localRotations.count else { return }
-        for i in 0..<transforms.count { transforms[i].rotation = result.localRotations[i] }
-        model.jointTransforms = transforms
+        guard let result = solver.solve(rig: rig, live: live, deltaTime: deltaTime) else { return }
+        for (model, mainIndex) in models {
+            var transforms = model.jointTransforms
+            guard transforms.count == mainIndex.count else { continue }
+            for (k, main) in mainIndex.enumerated() { if let main { transforms[k].rotation = result.localRotations[main] } }
+            model.jointTransforms = transforms
+        }
         root.scale = SIMD3<Float>(repeating: result.scale)
-        _ = hipsIndex
-        root.position = result.hipsPosition - restHipsWorld * result.scale
+        root.position = result.hipsPosition - rig.restHipsPosition * result.scale
     }
 }
 
