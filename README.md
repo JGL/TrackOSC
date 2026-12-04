@@ -88,10 +88,10 @@ Nine apps plus open receiver examples for eight creative-coding environments:
   for Google's Pose Animator open unchanged, and hair, scarves, bobbles
   and loose props swing, spring and bounce.
 - **TrackOSC 3D Costumes** (macOS 15+, RealityKit): dresses the 3D body
-  pose in a rigged USDZ model on Apple's motion-capture skeleton (the rig
-  ARKit drives, so the Biped Robot and anything made for it works), a
-  folder of parts named per bone, or the built-in mannequin and blocks,
-  with an orbit camera, a settling floor and several people at once.
+  pose in a rigged model on any humanoid skeleton (a VRM avatar, a glTF
+  or GLB file, a Mixamo download as Collada, or USDZ), a folder of parts
+  named per bone, or the built-in mannequin and blocks, with an orbit
+  camera, a settling floor and several people at once.
 - **[Receiver examples](Examples/README.md)** for Processing, Python, p5.js,
   TouchDesigner, Max/MSP, Pure Data, openFrameworks and SuperCollider: each
   is a complete, hackable receiver of every TrackOSC message – the same
@@ -209,6 +209,11 @@ message rates, camera info, and a live log.</em></p>
   <img src="Images/screenshot-mac-costumes3d-rigs.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with a block figure mid-turn: one rigged with Mixamo's joint names in an A-pose and centimetres, one with Blender Rigify's names and Z up, each with the Rig tab listing which joint was found for every bone and whether by name or by shape, and one mirrored with the Display tab open">
 </p>
 <p align="center"><em>Any humanoid rig: the same figure with Mixamo's names and with Rigify's, the Rig tab showing how each bone was found, and the stage mirrored.</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes3d-avatars.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window: a small block figure with a hat, a ponytail and a drawn face loaded from a VRM file, with the Rig tab showing who made the model, its terms of use and its bones as the file lists them; the same figure loaded from a Collada file with Mixamo's joint names found by name and by shape; and three people each wearing it, with the Display tab open">
+</p>
+<p align="center"><em>Avatar formats: the example figure from a VRM file with its maker and terms of use, from a Collada file as Mixamo writes them, and worn by three people at once.</em></p>
 
 <p align="center">
   <img src="Images/screenshot-ios-sender.jpg" width="28%" alt="TrackOSC on iPhone tracking a person's face and a peace-sign hand gesture, with face box, jawline contour and landmarks in blue, hand skeleton in orange, body pose in green, and the detector chips along the bottom">
@@ -374,7 +379,8 @@ outlines, a rocking horizon and a rectangle in perspective. Options:
 head shakes, hops, arms going up and down and a slow turn on the spot
 that crosses the shoulders (good for bending and physics); `--back`
 stands the figure with its back to the camera; `--people N` sends N
-figures side by side, each with its own face; `--turn` turns the 3D
+figures side by side, each with its own face, in 2D and in 3D; `--turn`
+turns the 3D
 figure right round on the spot every eight seconds. Without Xcode,
 `python3 Examples/Python/trackosc_testsend.py` sends a simpler version of
 the scene (one figure, a ring for a face).
@@ -889,13 +895,19 @@ parts on a drawing.
 <p align="center"><em>TrackOSC 3D Costumes: the mannequin, the blocks and the rigged Blocky model on the same 3D pose.</em></p>
 
 The 3D sibling of Costumes, for `/poses3d/arr` (turn on **3D Body** on
-the sender). Three ways to dress the pose. A **rigged model** (`.usdz`,
-`.usd`, `.usda`, `.usdc` or `.reality`) on **any humanoid skeleton**: the
-app works out which joint is which bone from the joints' names and the
-skeleton's shape, so a Mixamo character, an Unreal mannequin, a Blender
-Rigify rig, a VRoid avatar or Apple's own motion-capture rig converted to
-USDZ (Reality Converter, or Blender's USD export) works as it comes, with
-no renaming. Limbs, hands and the head are found by name (`LeftForeArm`,
+the sender). Three ways to dress the pose. A **rigged model** on **any
+humanoid skeleton**, in the formats avatars come in: **VRM** (`.vrm`, 0.x
+and 1.0, as VRoid Studio writes them), **glTF** (`.glb`, or `.gltf` with
+its files beside it, from Blender and most web tools, and what Ready
+Player Me avatars were),
+**Collada** (`.dae`: a Mixamo download unzipped into a folder works as it
+comes, textures and all) and **USD** (`.usdz`, `.usd`, `.usda`, `.usdc`,
+`.reality`). FBX is the one that cannot be read; from Mixamo choose
+Collada, or convert with Reality Converter or Blender. A VRM lists its
+own bones; for the rest the app works out which joint is which bone from
+the joints' names and the skeleton's shape, so a Mixamo character, an
+Unreal mannequin, a Blender Rigify rig, a VRoid avatar or Apple's own
+motion-capture rig works with no renaming. Limbs, hands and the head are found by name (`LeftForeArm`,
 `lowerarm_l`, `forearm.L`, `J_Bip_L_LowerArm`, `left_forearm_joint`,
 `Left Elbow` …); the trunk by shape: the hips are the joint above both
 legs, the spine runs up to the joint both arms hang from, however many
@@ -912,13 +924,31 @@ with the shoulder line above) blended along the spine, so yaw and twist
 follow; each limb bone is carried by its parent and swung onto the live
 direction, and a bent elbow or knee sets the upper bone's twist; the model
 keeps its own bone lengths, is scaled to the person's height, and only
-the hips translate. Every skinned mesh in the file is driven (hair,
-clothes and eyes are often separate meshes). A **folder of parts** needs
+the hips translate. Every mesh in the file is driven (hair, clothes and
+eyes are often separate meshes, and a hat with no skin rides on its
+node). glTF, VRM and Collada files are read by TrackOSC itself (the
+`AvatarCore` package; Collada through SceneKit) and built into one
+skinned RealityKit mesh: scaled or turned parent nodes, centimetres, Z up
+and a model that faces backwards (VRM 0.x) all come out upright and the
+right size. Ordinary materials are lit by the stage; a VRM's toon
+material (MToon) is drawn as flat colour, as most VRM models are meant to
+look, or lit like the others with **Display › Light toon models (VRM)
+like the others**; cut-outs, see-through and two-sided parts are kept. A
+VRM also says who made it and on what terms, and the Rig tab shows that
+under **About this model** (shown, not enforced). Not read: Draco and
+meshopt compressed meshes and KTX2 pictures; the Rig tab says what was
+left out. Fingers, the face and hair do not move yet. A **folder of
+parts** needs
 no rigging: one model per bone named `torso`, `head`, `forearm-left`,
 `shin-right` and so on, each laid along its bone by its longest axis and
 scaled to the bone's length. And the built-in **Mannequin** (capsules)
-and **Blocks** show something the moment 3D poses arrive. `Blocky.usda`,
-bundled, is a hand-written rigged model readable in a text editor, and
+and **Blocks** show something the moment 3D poses arrive. Two examples
+are bundled, both made by code so that nobody's artwork is borrowed:
+`Springy.vrm`, a small VRM figure with a ponytail, a drawn face, a cape
+and a hat (`cd AvatarCore && swift run avatar-example --format
+vrm1|vrm0|glb|dae out` writes it in each format, `--armature` under a
+centimetre, Z-up node as files converted from FBX often are), and
+`Blocky.usda`, a hand-written USD model readable in a text editor;
 `cd Costume3DCore && swift run costume3d-blocky --scheme mixamo --pose a
 --axes y --units cm out.usda` writes the same figure as other tools would
 have rigged it (schemes `apple`, `mixamo`, `unreal`, `rigify`, `vroid`;
@@ -928,14 +958,20 @@ trying a convention without anyone's artwork. The stage is the Receiver's
 gnomon and camera marker at the origin, drag to orbit and pinch to zoom;
 several people each get a costume, the same or cycling through the
 library, keep it when the sender lists them in another order, and fade
-when they leave. The rig maths is the `Costume3DCore` package (`cd
-Costume3DCore && swift test`). The models README is in
+when they leave. The rig maths is the `Costume3DCore` package and the
+file reading the `AvatarCore` package (`swift test` in each). The models
+README is in
 `Costumes3D/Resources/README.md`.
 
 <p align="center">
   <img src="Images/screenshot-mac-costumes3d-rigs.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window with a block figure mid-turn: one rigged with Mixamo's joint names in an A-pose and centimetres, one with Blender Rigify's names and Z up, each with the Rig tab listing which joint was found for every bone and whether by name or by shape, and one mirrored with the Display tab open">
 </p>
 <p align="center"><em>Any humanoid rig: the same figure with Mixamo's names and with Rigify's, the Rig tab showing how each bone was found, and the stage mirrored.</em></p>
+
+<p align="center">
+  <img src="Images/screenshot-mac-costumes3d-avatars.png" width="90%" alt="Three views of the TrackOSC 3D Costumes window: a small block figure with a hat, a ponytail and a drawn face loaded from a VRM file, with the Rig tab showing who made the model, its terms of use and its bones as the file lists them; the same figure loaded from a Collada file with Mixamo's joint names found by name and by shape; and three people each wearing it, with the Display tab open">
+</p>
+<p align="center"><em>Avatar formats: the example figure from a VRM file with its maker and terms of use, from a Collada file as Mixamo writes them, and worn by three people at once.</em></p>
 
 ### Hiding the video
 
@@ -1256,8 +1292,13 @@ Costume3DCore/         Swift package: reading joint names and finding a humanoid
                        any skeleton, rest-pose analysis, the solver that poses it from 17
                        joints, Apple's 91-joint rig table, parts maths, USDA writer,
                        example rigs in other tools' conventions, tests
+AvatarCore/            Swift package: GLB container, glTF document and accessors, VRM 0.x
+                       and 1.0 (bones, expressions, spring bones, terms of use), baking
+                       a file's nodes, skins and meshes into one rigid skeleton, a GLB
+                       and Collada writer for the example figure, tests
 Costumes3D/            macOS 3D costumes app (RealityKit stage shared with the Receiver,
-                       rigged/parts/primitive costume entities, library, Blocky.usda)
+                       rigged/avatar/parts/primitive costume entities, avatar meshes and
+                       materials, Collada loader, library, Blocky.usda, Springy.vrm)
 Examples/              Receiver examples: Processing, Python, p5.js, TouchDesigner,
                        Max/MSP, Pure Data, openFrameworks, SuperCollider – see
                        Examples/README.md; Examples/SKELETONS.md is the shared

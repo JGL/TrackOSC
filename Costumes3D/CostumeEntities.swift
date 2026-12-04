@@ -2,11 +2,11 @@
 //  CostumeEntities.swift
 //  TrackOSC 3D Costumes (macOS)
 //
-//  The three kinds of wearer as RealityKit entities: a rigged model on any
-//  humanoid skeleton, whose joints the solver drives, a folder of parts
-//  hung on bones, and the
-//  built-in primitive costumes (mannequin capsules, blocks) that use the
-//  same parts maths without any files.
+//  Wearers as RealityKit entities: a rigged USD model on any humanoid
+//  skeleton, whose joints the solver drives, a folder of parts hung on
+//  bones, and the built-in primitive costumes (mannequin capsules,
+//  blocks) that use the same parts maths without any files. Models in
+//  glTF, VRM and Collada are in Avatar/AvatarCostumeEntity.swift.
 //
 
 import AppKit
@@ -25,10 +25,21 @@ protocol CostumeEntity: AnyObject {
     func setOpacity(_ opacity: Float)
     /// For rigged models: which joint was taken for which bone.
     var rigReport: RigReport? { get }
+    /// For model files that say something about themselves (VRM): who made it, on what terms, what is in it.
+    var about: AvatarAbout? { get }
+}
+
+/// A model with a skeleton of its own, whose bones can be chosen by hand.
+@MainActor
+protocol RiggedCostume: CostumeEntity {
+    var smoothing: Float { get set }
+    /// Work the bones out again with these choices, and keep them if asked.
+    func apply(override: RigOverride, save: Bool)
 }
 
 extension CostumeEntity {
     var rigReport: RigReport? { nil }
+    var about: AvatarAbout? { nil }
     func setOpacity(_ opacity: Float) {
         root.components.set(OpacityComponent(opacity: opacity))
     }
@@ -51,7 +62,7 @@ struct RigReport {
 }
 
 @MainActor
-final class RiggedCostumeEntity: CostumeEntity {
+final class RiggedCostumeEntity: RiggedCostume {
     let root = Entity()
     private(set) var warnings: [String] = []
     private(set) var summary = "loading\u{2026}"

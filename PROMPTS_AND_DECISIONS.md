@@ -1374,6 +1374,106 @@ opens no window, so checking flags always carry a value.
   menus by hand, and names the tables have not met); several people.
 - Versions to 1.14.0 (build 19); no sender change, so no App Store upload.
 
+## v1.15 – glTF, VRM and Collada in 3D Costumes (2026-12-04)
+
+Joel tried v1.14 with three Mixamo characters converted to USDZ ("it
+worked great"), the Rig menus, Swap left and right and Mirror, merged it,
+and said "please start stage 2". Stage 2 of the 3D plan is the formats
+avatars actually come in.
+
+- **A reader of our own** (`AvatarCore`, a new package, Foundation and
+  simd only). RealityKit loads only USD and there are to be no
+  dependencies, so glTF is read here: the GLB container, the document
+  (Codable, extensions kept as loose JSON), buffers in the file, as
+  `data:` URIs or as files beside a `.gltf` (never outside its folder),
+  and accessors of every component type with normalised integers,
+  interleaved views and sparse accessors, every read checked against the
+  bytes that are there. Draco and meshopt compression are refused in
+  words; KTX2 pictures are reported and skipped.
+- **Baking, in place of special cases** (`SourceScene.bake`). The plan
+  had a list of things to handle one by one: scaled or turned parent
+  nodes (centimetres, Z up), a bind pose that is not the rest pose, two
+  skins binding one node differently (it proposed proxy joints), meshes
+  with no skin, VRM 0.x facing backwards (it proposed a turned root). One
+  step removes them all: every point is moved to where it stands at rest
+  (through its skin's joints and inverse binds, or its node), and every
+  joint is given a rigid rest transform, its node's turn with the scale
+  taken out. After that one array of joint rotations poses everything by
+  ordinary skinning; unskinned meshes are bound wholly to their node's
+  joint; and since stage 1's solver measures a rig's own up, left and
+  forward from its bones, which way the file faces needs no handling at
+  all. Normals go by the inverse transpose, mirrored nodes have their
+  winding reversed, missing normals are worked out, more than four
+  influences are reduced to the strongest four.
+- **VRM** (`VRMModel`, `VRM0Parser`, `VRM1Parser`). Both versions are read
+  into 1.0's terms: bones (0.x's thumb names moved one in), expressions
+  (presets renamed, `a` to `aa`, `joy` to `happy` and so on, weights out
+  of a hundred to 0–1, binds by mesh), spring bones (0.x's groups unrolled
+  into chains, collider offsets taken out of Unity's axes) and who made
+  the model and on what terms. The bone list goes to stage 1's
+  `HumanoidMap` as "stated", above names and below a person's choices.
+  Expressions and springs are read and tested now and driven in stages 3
+  and 4; morph targets are in the baked scene but not yet in the mesh.
+- **Collada through SceneKit, kept in one file** (`ColladaLoader`). The
+  `.dae` is read as bytes (reading by URL goes through a helper process
+  that the sandbox refuses; by bytes it works), nodes, skins, geometry and
+  materials are copied out as numbers into the same `SourceScene`, and
+  the SceneKit scene is dropped. SceneKit hands over texture coordinates
+  the same way up as glTF. Pictures are looked for only in the file's own
+  folder (as named, by bare name, in `textures`). Collada's transparency
+  settings differ from tool to tool, so a part is cut out only where its
+  picture is actually see-through, and every part is shown two-sided
+  (hair and lashes are often flat cards).
+- **Materials** (`AvatarMaterials`). An ordinary material becomes
+  `PhysicallyBasedMaterial` (the metallic-roughness picture split into
+  the two grey pictures RealityKit wants); `KHR_materials_unlit` becomes
+  `UnlitMaterial`; MToon cannot be reproduced, so it is drawn flat by
+  default, which is how VRM models are meant to look, with a Display
+  switch to light it. Colour factors are linear; pictures over 2048
+  pixels are reduced as they are decoded.
+- **Mirror and culling.** Mirroring the stage reverses every triangle's
+  winding, and RealityKit then hides the wrong side of single-sided
+  parts (seen as a cape drawn in front of its wearer). While mirrored,
+  materials that hide their backs hide their fronts.
+- **App.** One prepared model (mesh, pictures, materials) is shared by
+  everyone wearing it and kept while its file is unchanged. A sub-folder
+  holding a model and its pictures (a Mixamo download unzipped) is one
+  entry. The library no longer reloads when the app's own
+  `.trackosc.json` appears beside a model. The Rig tab gains **About this
+  model**: name, authors and the file's terms of use and licence link,
+  shown and not enforced.
+- **Fixtures.** No third-party avatars, as before: `ExampleAvatar` writes
+  Springy (blocks on VRoid-named bones, a ponytail on four joints as a
+  spring bone, a face on a 64-pixel picture with a cut-out fringe, mouth
+  and eyelid morph targets, a see-through cape, a hat on a scaled node
+  with no skin, a band on the left wrist) as VRM 1.0, VRM 0.x (facing
+  −Z), a plain GLB with Mixamo's names, under a centimetre Z-up armature,
+  with meaningless joint names, and as Collada in Mixamo's layout. The
+  PNG is written without any framework (stored, not compressed).
+  `Springy.vrm` is bundled, and a test holds it to what the writer writes.
+  The test sender's `--people N` now sends N 3D bodies too.
+- Verified: 41 `AvatarCore` tests (container, accessors, paths, baking
+  against glTF's own skinning rule at rest and posed, two skins on one
+  joint, rigid meshes, mirrored nodes, tidied weights, morph targets,
+  loops in the node tree, both VRM versions from hand-written JSON, every
+  example variant read back, strips and fans, eight influences, refused
+  compression); 2 new `Costume3DCore` tests that pose all six example
+  variants with stage 1's solver and skin a hand to where the live wrist
+  is; and live with the test sender: the VRM 1.0, VRM 0.x, plain GLB,
+  armature, nameless-joint and Collada files each upright, the right
+  size, facing the body's way and following a turn; the face the right
+  way up with its mark on the figure's own left; the fringe cut out and
+  the cape see-through; 1,232 joints; a model with no skeleton stood at
+  the wearer's height; four broken files each answered in a sentence;
+  Mirror on lit and flat models; toon models lit; three people in one
+  model.
+- Not checked here: any real file. A VRoid Studio export (its many
+  see-through layers on the face are the likeliest thing to look wrong),
+  a GLB from Blender, a Mixamo `.dae` download (SceneKit has read those
+  for years, but only our own Collada writer's output was tried), and
+  very large models.
+- Versions to 1.15.0 (build 20); no sender change, so no App Store upload.
+
 ## Verification record (2026-07-28)
 
 - `swift test` in `PoseioscShared`: 18 tests green, including round-trips for
