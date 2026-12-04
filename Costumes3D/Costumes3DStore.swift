@@ -32,14 +32,16 @@ final class Costumes3DStore {
     var assignment: Costume3DAssignment { didSet { UserDefaults.standard.set(assignment.rawValue, forKey: "assignment"); clearWearers() } }
     var smoothing: Double { didSet { UserDefaults.standard.set(smoothing, forKey: "smoothing"); for w in wearers { (w.costume as? RiggedCostumeEntity)?.smoothing = Float(smoothing) } } }
     var fadeSeconds: Double { didSet { UserDefaults.standard.set(fadeSeconds, forKey: "fadeSeconds") } }
-    var showGnomon: Bool { didSet { UserDefaults.standard.set(showGnomon, forKey: "showGnomon"); applyGnomon() } }
-    var mirror: Bool { didSet { UserDefaults.standard.set(mirror, forKey: "mirror"); stage.root.scale.x = mirror ? -1 : 1 } }
+    var showGnomon: Bool { didSet { UserDefaults.standard.set(showGnomon, forKey: "showGnomon"); stage.showsGnomon = showGnomon } }
+    var mirror: Bool { didSet { UserDefaults.standard.set(mirror, forKey: "mirror"); stage.isMirrored = mirror } }
 
     private(set) var selectedID: String?
     private(set) var poseCount = 0
     private(set) var lastHeights: [Float] = []
     private(set) var currentWarnings: [String] = []
     private(set) var currentSummary = ""
+    /// The first wearer's bones, for the Rig tab (rigged models only).
+    private(set) var currentRig: RigReport?
     private(set) var isLoading = false
     private(set) var isReceiving3D = false
 
@@ -48,6 +50,9 @@ final class Costumes3DStore {
         var entryID: String
         var opacity: Float
         var lastSeen: Date
+        /// Where this wearer's hips last were, to tell people apart from one frame to the next.
+        var hips: SIMD3<Float>
+        var isLive = true
     }
     private var wearers: [Wearer] = []
     private var cycleIndex = 0
@@ -63,8 +68,8 @@ final class Costumes3DStore {
         fadeSeconds = UserDefaults.standard.object(forKey: "fadeSeconds") as? Double ?? 0.4
         showGnomon = UserDefaults.standard.object(forKey: "showGnomon") as? Bool ?? true
         mirror = UserDefaults.standard.bool(forKey: "mirror")
-        stage.root.scale.x = mirror ? -1 : 1
-        applyGnomon()
+        stage.isMirrored = mirror
+        stage.showsGnomon = showGnomon
         let stored = UserDefaults.standard.string(forKey: "costume")
         selectedID = library.entries.first { $0.id == stored }?.id ?? library.entries.first?.id
         installKeyMonitor()
@@ -109,11 +114,41 @@ final class Costumes3DStore {
         loadGeneration += 1
         currentWarnings = []
         currentSummary = ""
+        currentRig = nil
     }
 
-    private func applyGnomon() {
-        // The gnomon and camera marker are the root's ModelEntity children other than the floor.
-        for child in stage.root.children where child is ModelEntity { child.isEnabled = showGnomon }
+    // MARK: - Bones chosen by hand
+
+    /// Point a bone at a joint (nil = leave it unmapped), for the selected model, and keep the choice.
+    func choose(_ bone: HumanBone, joint: String?) {
+        guard var override = currentRig?.override else { return }
+        override.humanoid[bone.rawValue] = .some(joint)
+        apply(override)
+    }
+
+    /// Go back to what the names and the skeleton's shape say for this bone.
+    func forgetChoice(_ bone: HumanBone) {
+        guard var override = currentRig?.override else { return }
+        override.humanoid[bone.rawValue] = nil
+        apply(override)
+    }
+
+    func setSwapLeftRight(_ on: Bool) {
+        guard var override = currentRig?.override else { return }
+        override.swapLeftRight = on
+        apply(override)
+    }
+
+    func forgetAllChoices() { apply(RigOverride()) }
+
+    private func apply(_ override: RigOverride) {
+        guard let id = selectedID else { return }
+        var saved = false
+        for wearer in wearers where wearer.entryID == id {
+            (wearer.costume as? RiggedCostumeEntity)?.apply(override: override, save: !saved)
+            saved = true
+        }
+        refreshWarnings()
     }
 
     // MARK: - Costume entities
@@ -163,9 +198,10 @@ final class Costumes3DStore {
     }
 
     private func refreshWarnings() {
-        guard let first = wearers.first else { currentWarnings = []; currentSummary = ""; return }
+        guard let first = wearers.first(where: { $0.entryID == selectedID }) ?? wearers.first else { currentWarnings = []; currentSummary = ""; currentRig = nil; return }
         currentWarnings = first.costume.warnings
         currentSummary = first.costume.summary
+        currentRig = first.costume.rigReport
     }
 
     // MARK: - Tick
@@ -185,40 +221,62 @@ final class Costumes3DStore {
         poseCount = poses.count
         lastHeights = poses.map(\.bodyHeight)
 
-        // One wearer per pose, by index; extra wearers fade out and are removed.
-        while wearers.count < poses.count {
+        // Who is who: each pose goes to the wearer whose hips were nearest last frame (within a metre); a pose
+        // nobody claims gets a new wearer, and a wearer nobody claims fades out. So people keep their costume,
+        // and what it has learnt about them, when the sender lists them in another order.
+        let bodies: [Live3D] = poses.map { pose in
+            Live3D(joints: pose.joints.map { Stage3D.scenePosition(x: $0.x, y: $0.y, z: $0.z) }, bodyHeight: pose.bodyHeight)
+        }
+        var bodyOfWearer = [Int?](repeating: nil, count: wearers.count)
+        var claimed = [Bool](repeating: false, count: bodies.count)
+        var pairs: [(distance: Float, wearer: Int, body: Int)] = []
+        for (w, wearer) in wearers.enumerated() {
+            for (b, body) in bodies.enumerated() where body.joints.count >= 17 {
+                let distance = simd_length(body.joints[Body3D.root] - wearer.hips)
+                if distance < 1 { pairs.append((distance, w, b)) }
+            }
+        }
+        for pair in pairs.sorted(by: { $0.distance < $1.distance }) where bodyOfWearer[pair.wearer] == nil && !claimed[pair.body] {
+            bodyOfWearer[pair.wearer] = pair.body
+            claimed[pair.body] = true
+        }
+        for (b, body) in bodies.enumerated() where !claimed[b] && body.joints.count >= 17 {
             guard let entry = entry(forWearer: wearers.count) else { break }
             let costume = makeCostume(for: entry)
-            stage.root.addChild(costume.root)
+            stage.figures.addChild(costume.root)
             costume.setOpacity(0)
-            wearers.append(Wearer(costume: costume, entryID: entry.id, opacity: 0, lastSeen: now))
+            wearers.append(Wearer(costume: costume, entryID: entry.id, opacity: 0, lastSeen: now, hips: body.joints[Body3D.root]))
+            bodyOfWearer.append(b)
             if wearers.count == 1 { refreshWarnings() }
         }
         var lowest: Float?
+        let fadeStep = fadeSeconds > 0 ? dt / Float(fadeSeconds) : 1
         for i in wearers.indices {
-            if i < poses.count {
-                let joints = poses[i].joints.map { Stage3D.scenePosition(x: $0.x, y: $0.y, z: $0.z) }
-                let live = Live3D(joints: joints, bodyHeight: poses[i].bodyHeight)
+            if let b = bodyOfWearer[i] {
+                let live = bodies[b]
                 wearers[i].costume.update(live: live, deltaTime: dt)
                 wearers[i].lastSeen = now
-                wearers[i].opacity = min(1, wearers[i].opacity + (fadeSeconds > 0 ? dt / Float(fadeSeconds) : 1))
-                let ankleY = min(joints[Body3D.leftAnkle].y, joints[Body3D.rightAnkle].y)
+                wearers[i].hips = live.joints[Body3D.root]
+                wearers[i].isLive = true
+                wearers[i].opacity = min(1, wearers[i].opacity + fadeStep)
+                let ankleY = min(live.joints[Body3D.leftAnkle].y, live.joints[Body3D.rightAnkle].y)
                 lowest = min(lowest ?? ankleY, ankleY)
             } else {
                 wearers[i].costume.update(live: nil, deltaTime: dt)
-                wearers[i].opacity = max(0, wearers[i].opacity - (fadeSeconds > 0 ? dt / Float(fadeSeconds) : 1))
+                wearers[i].isLive = false
+                wearers[i].opacity = max(0, wearers[i].opacity - fadeStep)
             }
             wearers[i].costume.setOpacity(wearers[i].opacity)
         }
-        // Drop wearers that have faded out and are beyond the pose count.
-        var i = wearers.count - 1
-        while i >= poses.count && i >= 0 {
-            if wearers[i].opacity <= 0 {
-                wearers[i].costume.root.removeFromParent()
-                wearers.remove(at: i)
-            }
-            i -= 1
+        // Drop wearers that have faded out.
+        let before = wearers.count
+        wearers.removeAll { wearer in
+            guard !wearer.isLive, wearer.opacity <= 0 else { return false }
+            wearer.costume.root.removeFromParent()
+            return true
         }
+        if wearers.count != before { refreshWarnings() }
+        if currentRig == nil, wearers.first?.costume.rigReport != nil { refreshWarnings() }
         stage.settleFloor(under: lowest)
     }
 

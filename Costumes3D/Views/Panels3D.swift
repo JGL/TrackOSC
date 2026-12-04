@@ -19,7 +19,7 @@ struct Library3DPanel: View {
                 }
                 Section(store.library.folderURL?.lastPathComponent ?? "Your folder") {
                     if store.library.folderURL == nil {
-                        Text("Choose a folder: rigged models (.usdz) and sub-folders of parts.").font(.caption).foregroundStyle(.secondary)
+                        Text("Choose a folder: rigged models (.usdz, any humanoid skeleton) and sub-folders of parts.").font(.caption).foregroundStyle(.secondary)
                     } else if store.library.user.isEmpty {
                         Text("No models in this folder yet.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -35,10 +35,10 @@ struct Library3DPanel: View {
                     Button("Forget") { store.library.forgetFolder() }
                 }
                 Spacer()
-                Link(destination: URL(string: "https://developer.apple.com/documentation/arkit/validating-a-model-for-motion-capture")!) {
-                    Label("Apple's rig", systemImage: "figure.stand")
-                }
-                .help("Apple's motion-capture skeleton, with the Biped Robot sample to download")
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.url(forResource: "README", withExtension: "md") ?? Bundle.main.bundleURL])
+                } label: { Label("About models", systemImage: "book") }
+                .help("What kinds of model can be worn, and how to prepare one")
             }
             .controlSize(.small)
             .padding(8)
@@ -81,6 +81,11 @@ struct Library3DPanel: View {
 
 struct RigPanel: View {
     @Bindable var store: Costumes3DStore
+    @State private var showsFingers = false
+
+    private static let mainBones: [HumanBone] = [.hips, .spine, .chest, .upperChest, .neck, .head,
+                                                 .leftShoulder, .leftUpperArm, .leftLowerArm, .leftHand, .rightShoulder, .rightUpperArm, .rightLowerArm, .rightHand,
+                                                 .leftUpperLeg, .leftLowerLeg, .leftFoot, .leftToes, .rightUpperLeg, .rightLowerLeg, .rightFoot, .rightToes]
 
     var body: some View {
         ScrollView {
@@ -96,16 +101,17 @@ struct RigPanel: View {
                     GroupBox {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(store.currentWarnings.enumerated()), id: \.offset) { _, warning in
-                                Label(warning, systemImage: "exclamationmark.triangle").font(.caption)
+                                Label(warning, systemImage: "exclamationmark.triangle").font(.caption).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     } label: { Text("Warnings").foregroundStyle(.orange) }
                 }
-                GroupBox("Apple's motion-capture rig") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("A rigged model needs these \(AppleRig.joints.count) joints in this hierarchy, T-posed, +Y up, facing +Z, the left hand along +X, each joint's +X down its bone. TrackOSC drives \(AppleRig.driven.count) of them from the 17-joint stream; the rest may be unskinned.")
+                if let rig = store.currentRig {
+                    bones(rig)
+                } else {
+                    GroupBox("Rigged models") {
+                        Text("A rigged model can use any humanoid skeleton: the app works out which joint is which bone from the joints' names (Mixamo, Unreal, Blender's Rigify, VRoid, Apple's motion-capture rig and plain names such as \u{201C}Left Elbow\u{201D}) and from the skeleton's shape. When one is worn, its bones are listed here and can be corrected.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Text(AppleRig.driven.joined(separator: ", ")).font(.caption2.monospaced()).foregroundStyle(.tertiary)
                     }
                 }
                 GroupBox("Parts folders") {
@@ -118,6 +124,73 @@ struct RigPanel: View {
                 .controlSize(.small)
             }
             .padding()
+        }
+    }
+
+    @ViewBuilder
+    private func bones(_ rig: RigReport) -> some View {
+        GroupBox("Bones") {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Which of the model's joints was taken for each bone, and how it was found. Choose another if one is wrong; choices are kept in a small file beside the model.")
+                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Grid(alignment: .leading, horizontalSpacing: 6, verticalSpacing: 3) {
+                    ForEach(Self.mainBones, id: \.self) { bone in row(bone, rig) }
+                    if showsFingers {
+                        ForEach(HumanBone.allCases.filter { $0.isFinger || [.jaw, .leftEye, .rightEye].contains($0) }, id: \.self) { bone in row(bone, rig) }
+                    }
+                }
+                Toggle("Show the fingers, eyes and jaw", isOn: $showsFingers).font(.caption)
+                HStack {
+                    Toggle("Swap left and right", isOn: Binding(get: { rig.override.swapLeftRight }, set: { store.setSwapLeftRight($0) }))
+                        .help("For a model whose joints named left are on its right")
+                    Spacer()
+                    Button("Forget My Choices") { store.forgetAllChoices() }.disabled(rig.override.isEmpty)
+                }
+                .font(.caption)
+                .controlSize(.small)
+                if !rig.override.isEmpty, let url = rig.overrideURL {
+                    Text("Kept in \(url.lastPathComponent)").font(.caption2).foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+
+    private func row(_ bone: HumanBone, _ rig: RigReport) -> some View {
+        let source = rig.map.sources[bone]
+        let isRequired = HumanBone.required.contains(bone)
+        let leafCounts = Dictionary(rig.jointPaths.map { (AppleRig.name(fromPath: $0), 1) }, uniquingKeysWith: +)
+        return GridRow {
+            Text(bone.label).font(.caption).foregroundStyle(rig.map.bones[bone] == nil && isRequired ? Color.orange : Color.primary)
+            Picker("", selection: Binding(get: { rig.map.bones[bone].map { rig.jointPaths[$0] } ?? "" }, set: { path in
+                if path.isEmpty { store.choose(bone, joint: nil) } else {
+                    // The joint's own name where that is enough to find it again, else its whole path.
+                    let leaf = AppleRig.name(fromPath: path)
+                    store.choose(bone, joint: leafCounts[leaf] == 1 ? leaf : path)
+                }
+            })) {
+                Text("\u{2013}").tag("")
+                ForEach(rig.jointPaths, id: \.self) { path in Text(AppleRig.name(fromPath: path)).tag(path) }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(maxWidth: 210)
+            HStack(spacing: 2) {
+                Text(Self.badge(source)).font(.caption2).foregroundStyle(source == .chosen ? Color.accentColor : .secondary)
+                if rig.override.humanoid[bone.rawValue] != nil {
+                    Button { store.forgetChoice(bone) } label: { Image(systemName: "arrow.uturn.backward") }
+                        .buttonStyle(.borderless).controlSize(.mini).help("Go back to what the names and shape say")
+                }
+            }
+        }
+    }
+
+    private static func badge(_ source: HumanoidMap.Source?) -> String {
+        switch source {
+        case .chosen: "chosen"
+        case .stated: "from the file"
+        case .name: "by name"
+        case .shape: "by shape"
+        case nil: ""
         }
     }
 }

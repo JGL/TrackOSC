@@ -111,6 +111,17 @@ final class Costume3DLibrary {
                 }
             }
         }
+        // For checking from the command line: --models <folder> lists that folder's models too (it must be
+        // somewhere the sandbox lets the app read, such as inside its own bundle).
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: "--models"), index + 1 < arguments.count {
+            let folder = URL(fileURLWithPath: arguments[index + 1])
+            let urls = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            for url in urls where Self.modelExtensions.contains(url.pathExtension.lowercased()) {
+                found.append(Costume3DEntry(id: url.path, name: url.deletingPathExtension().lastPathComponent, kind: .rigged(url), isBundled: false))
+            }
+        }
         entries = found
     }
 

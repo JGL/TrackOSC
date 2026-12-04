@@ -47,7 +47,7 @@ public enum USDAWriter {
         write(name: name, rest: RestPose.tPose(), positions: RestPose.tPosePositions, blocks: blockyBlocks)
     }
 
-    public static func write(name: String, rest: RestPose, positions: [String: SIMD3<Float>], blocks: [Block]) -> String {
+    public static func write(name: String, rest: RestPose, positions: [String: SIMD3<Float>], blocks: [Block], metersPerUnit: Float = 1, upAxis: String = "Y") -> String {
         let world = rest.worldTransforms()
         func f(_ v: Float) -> String { String(format: "%.5g", v) }
         func matrix(_ m: simd_float4x4) -> String {
@@ -60,7 +60,7 @@ public enum USDAWriter {
             m.columns.3 = SIMD4<Float>(translation, 1)
             return m
         }
-        var s = "#usda 1.0\n(\n    defaultPrim = \"\(name)\"\n    metersPerUnit = 1\n    upAxis = \"Y\"\n)\n\n"
+        var s = "#usda 1.0\n(\n    defaultPrim = \"\(name)\"\n    metersPerUnit = \(metersPerUnit == 1 ? "1" : f(metersPerUnit))\n    upAxis = \"\(upAxis)\"\n)\n\n"
         s += "def SkelRoot \"\(name)\" (\n    prepend apiSchemas = [\"SkelBindingAPI\"]\n)\n{\n"
         s += "    rel skel:skeleton = </\(name)/Skeleton>\n\n"
         s += "    def Skeleton \"Skeleton\"\n    {\n"
@@ -75,14 +75,14 @@ public enum USDAWriter {
         for block in blocks {
             guard let a = positions[block.joint], let ji = jointIndex[block.joint] else { continue }
             let b: SIMD3<Float>
-            if block.toJoint == "head_top" { b = a + SIMD3<Float>(0, 0.24, 0) } else if let p = positions[block.toJoint] { b = p } else { continue }
+            if let p = positions[block.toJoint] { b = p } else if block.toJoint == "head_top" { b = a + SIMD3<Float>(0, 0.24, 0) } else { continue }
             let axis = b - a
             let length = simd_length(axis)
             guard length > 1e-4 else { continue }
             let x = axis / length
             let frame = RestPose.frame(x: x, hint: SIMD3<Float>(0, 0, 1))
             let y = frame.act(SIMD3<Float>(0, 1, 0)), z = frame.act(SIMD3<Float>(0, 0, 1))
-            let t = block.thickness / 2
+            let t = block.thickness / 2 / metersPerUnit
             let base = points.count
             for i in 0..<8 {
                 let sx: Float = (i & 1) == 0 ? 0 : length

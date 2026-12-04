@@ -5,13 +5,15 @@
 //  Sends synthetic animated Poseiosc/VisionOSC frames over OSC so the macOS
 //  receiver can be tested without an iPhone.
 //
-//  Usage: swift run poseiosc-testsend [--landscape] [--lively] [--back]
+//  Usage: swift run poseiosc-testsend [--landscape] [--lively] [--back] [--turn]
 //                                     [--people N] [host] [port]
 //  Defaults: one figure facing the camera, portrait frames, to 127.0.0.1 9527.
 //    --lively    head shakes, hops, arms up and down, and a slow turn on the
 //                spot that crosses the shoulders (for bending and physics)
 //    --back      the figure stands with its back to the camera
 //    --people N  N figures side by side (1…6), each with its own face
+//    --turn      the 3D figure turns right round on the spot every eight
+//                seconds, arms swinging (for rigs that must follow a turn)
 //
 
 import Foundation
@@ -19,7 +21,7 @@ import PoseioscShared
 import SwiftOSC
 
 struct Options {
-    var isLandscape = false, isLively = false, isBack = false
+    var isLandscape = false, isLively = false, isBack = false, isTurning = false
     var peopleCount = 1
     var positional: [String] = []
 
@@ -30,6 +32,7 @@ struct Options {
             case "--landscape": isLandscape = true
             case "--lively": isLively = true
             case "--back": isBack = true
+            case "--turn": isTurning = true
             case "--people":
                 if index + 1 < arguments.count, let n = Int(arguments[index + 1]) {
                     peopleCount = min(max(n, 1), 6)
@@ -45,6 +48,7 @@ let options = Options(Array(CommandLine.arguments.dropFirst()))
 let isLandscape = options.isLandscape
 let isLively = options.isLively
 let isBack = options.isBack
+let isTurning = options.isTurning
 let peopleCount = options.peopleCount
 let arguments = options.positional
 let host = arguments.count > 0 ? arguments[0] : "127.0.0.1"
@@ -236,9 +240,13 @@ func syntheticPose3D(time t: Double) -> Pose3DDetection {
     let focal = h * 0.7                       // pinhole focal length in pixels
     let ry: Float = -0.2                      // root (hip) height relative to the camera
 
+    // With --turn the whole figure turns about the vertical through its hips, once every eight seconds.
+    let angle = isTurning ? tf * (2 * .pi / 8) : 0
     func j(_ x: Float, _ y: Float, _ dz: Float = 0) -> WirePoint3D {
-        let z = distance + dz
-        return WirePoint3D(x: x, y: y, z: z, px: w / 2 + x * focal / z, py: h / 2 - y * focal / z)
+        let dx = x - drift
+        let turnedX = drift + dx * cosf(angle) + dz * sinf(angle)
+        let z = distance - dx * sinf(angle) + dz * cosf(angle)
+        return WirePoint3D(x: turnedX, y: y, z: z, px: w / 2 + turnedX * focal / z, py: h / 2 - y * focal / z)
     }
 
     return Pose3DDetection(confidence: 0.93, bodyHeight: 1.75, joints: [
