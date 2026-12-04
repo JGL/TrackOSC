@@ -120,9 +120,9 @@ The Mac apps are downloadable, notarised builds; the iOS app is
 sketch just needs the free [Processing](https://processing.org) editor.
 
 <p align="center">
-  <img src="Images/screenshot-mac-sender.jpg" width="90%" alt="TrackOSC Sender on macOS tracking a person at 30 fps: body-pose skeleton in green, hand skeleton in orange, face bounding box, jawline contour, and landmark points in blue, with detector toggle chips and the destination address overlaid on the live camera view">
+  <img src="Images/screenshot-mac-sender.jpg" width="90%" alt="TrackOSC Sender on macOS tracking a person at 30 fps: body-pose skeleton in green, hand skeleton in orange, face bounding box, jawline contour and landmark points in blue, and the word on their cap read and boxed in yellow, with detector toggle chips and the destination address overlaid on the live camera view">
 </p>
-<p align="center"><em>The macOS sender tracking body, hand, and face at 30 fps, streaming OSC to <code>127.0.0.1:9527</code>.</em></p>
+<p align="center"><em>The macOS sender tracking body, hand, face and text at 30 fps, streaming OSC to <code>10.65.64.62:9527</code>.</em></p>
 
 <p align="center">
   <img src="Images/screenshot-mac-receiver.png" width="90%" alt="TrackOSC Receiver on macOS drawing the received skeleton, hand, and face landmarks on a black canvas with coordinate guides, next to a panel of per-address message rates at 30 Hz, camera info, and a live message log">
