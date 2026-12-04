@@ -30,10 +30,12 @@ final class Costumes3DStore {
 
     var orbit = OrbitState()
     var assignment: Costume3DAssignment { didSet { UserDefaults.standard.set(assignment.rawValue, forKey: "assignment"); clearWearers() } }
-    var smoothing: Double { didSet { UserDefaults.standard.set(smoothing, forKey: "smoothing"); for w in wearers { (w.costume as? RiggedCostumeEntity)?.smoothing = Float(smoothing) } } }
+    var smoothing: Double { didSet { UserDefaults.standard.set(smoothing, forKey: "smoothing"); for w in wearers { (w.costume as? any RiggedCostume)?.smoothing = Float(smoothing) } } }
     var fadeSeconds: Double { didSet { UserDefaults.standard.set(fadeSeconds, forKey: "fadeSeconds") } }
     var showGnomon: Bool { didSet { UserDefaults.standard.set(showGnomon, forKey: "showGnomon"); stage.showsGnomon = showGnomon } }
-    var mirror: Bool { didSet { UserDefaults.standard.set(mirror, forKey: "mirror"); stage.isMirrored = mirror } }
+    var mirror: Bool { didSet { UserDefaults.standard.set(mirror, forKey: "mirror"); stage.isMirrored = mirror; for w in wearers { (w.costume as? AvatarCostumeEntity)?.isMirrored = mirror } } }
+    /// Light VRM toon materials like any other model's, in place of drawing them flat.
+    var shadeToon: Bool { didSet { UserDefaults.standard.set(shadeToon, forKey: "shadeToon"); for w in wearers { (w.costume as? AvatarCostumeEntity)?.shadesToon = shadeToon } } }
 
     private(set) var selectedID: String?
     private(set) var poseCount = 0
@@ -42,6 +44,8 @@ final class Costumes3DStore {
     private(set) var currentSummary = ""
     /// The first wearer's bones, for the Rig tab (rigged models only).
     private(set) var currentRig: RigReport?
+    /// What the first wearer's model file says about itself.
+    private(set) var currentAbout: AvatarAbout?
     private(set) var isLoading = false
     private(set) var isReceiving3D = false
 
@@ -61,6 +65,7 @@ final class Costumes3DStore {
     private var lastChangeCount = 0
     private var keyMonitor: Any?
     private var loadGeneration = 0
+    private let avatars = AvatarCache()
 
     init() {
         assignment = Costume3DAssignment(rawValue: UserDefaults.standard.string(forKey: "assignment") ?? "") ?? .same
@@ -68,6 +73,7 @@ final class Costumes3DStore {
         fadeSeconds = UserDefaults.standard.object(forKey: "fadeSeconds") as? Double ?? 0.4
         showGnomon = UserDefaults.standard.object(forKey: "showGnomon") as? Bool ?? true
         mirror = UserDefaults.standard.bool(forKey: "mirror")
+        shadeToon = UserDefaults.standard.bool(forKey: "shadeToon")
         stage.isMirrored = mirror
         stage.showsGnomon = showGnomon
         let stored = UserDefaults.standard.string(forKey: "costume")
@@ -103,7 +109,10 @@ final class Costumes3DStore {
         select(library.entries[(current + step + library.entries.count) % library.entries.count])
     }
 
-    func reload() { clearWearers() }
+    func reload() {
+        avatars.forgetAll()
+        clearWearers()
+    }
 
     func resetView() { orbit = OrbitState() }
 
@@ -115,6 +124,7 @@ final class Costumes3DStore {
         currentWarnings = []
         currentSummary = ""
         currentRig = nil
+        currentAbout = nil
     }
 
     // MARK: - Bones chosen by hand
@@ -145,7 +155,7 @@ final class Costumes3DStore {
         guard let id = selectedID else { return }
         var saved = false
         for wearer in wearers where wearer.entryID == id {
-            (wearer.costume as? RiggedCostumeEntity)?.apply(override: override, save: !saved)
+            (wearer.costume as? any RiggedCostume)?.apply(override: override, save: !saved)
             saved = true
         }
         refreshWarnings()
@@ -171,6 +181,21 @@ final class Costumes3DStore {
                 refreshWarnings()
             }
             return rigged
+        case .avatar(let url):
+            let avatar = AvatarCostumeEntity()
+            avatar.smoothing = Float(smoothing)
+            avatar.shadesToon = shadeToon
+            avatar.isMirrored = mirror
+            let generation = loadGeneration
+            isLoading = true
+            Task { [weak self] in
+                guard let self else { return }
+                await avatar.load(url: url, cache: avatars)
+                guard generation == loadGeneration else { return }
+                isLoading = false
+                refreshWarnings()
+            }
+            return avatar
         case .parts(let folder):
             let parts = PartsCostumeEntity()
             let generation = loadGeneration
@@ -198,10 +223,11 @@ final class Costumes3DStore {
     }
 
     private func refreshWarnings() {
-        guard let first = wearers.first(where: { $0.entryID == selectedID }) ?? wearers.first else { currentWarnings = []; currentSummary = ""; currentRig = nil; return }
+        guard let first = wearers.first(where: { $0.entryID == selectedID }) ?? wearers.first else { currentWarnings = []; currentSummary = ""; currentRig = nil; currentAbout = nil; return }
         currentWarnings = first.costume.warnings
         currentSummary = first.costume.summary
         currentRig = first.costume.rigReport
+        currentAbout = first.costume.about
     }
 
     // MARK: - Tick

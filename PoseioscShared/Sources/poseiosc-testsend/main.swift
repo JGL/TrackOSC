@@ -11,7 +11,8 @@
 //    --lively    head shakes, hops, arms up and down, and a slow turn on the
 //                spot that crosses the shoulders (for bending and physics)
 //    --back      the figure stands with its back to the camera
-//    --people N  N figures side by side (1…6), each with its own face
+//    --people N  N figures side by side (1…6), each with its own face, in 2D
+//                and in 3D
 //    --turn      the 3D figure turns right round on the spot every eight
 //                seconds, arms swinging (for rigs that must follow a turn)
 //
@@ -230,11 +231,13 @@ func syntheticAnimal(time t: Double) -> BoxDetection {
 /// (Vision camera-relative space: x right, y up), with each joint's pixel
 /// projection computed by a simple pinhole model so the 2D and 3D pictures
 /// agree. It faces the camera, so its left is at +x. The sign of z is
-/// provisional until confirmed on device.
-func syntheticPose3D(time t: Double) -> Pose3DDetection {
+/// provisional until confirmed on device. With several people they stand
+/// 0.9 m apart, each a little out of step with the next.
+func syntheticPose3D(time t: Double, index: Int = 0, count: Int = 1) -> Pose3DDetection {
     let w = Float(frameWidth), h = Float(frameHeight)
-    let tf = Float(t)
-    let drift = sinf(tf * 0.5) * 0.4          // sway left/right
+    let tf = Float(t) + Float(index) * 0.7
+    let place = (Float(index) - Float(count - 1) / 2) * 0.9
+    let drift = place + sinf(tf * 0.5) * (count > 1 ? 0.15 : 0.4)   // sway left/right
     let swing = sinf(tf * 4) * 0.15           // arm/leg swing along z
     let distance: Float = 2.0                 // metres from the camera
     let focal = h * 0.7                       // pinhole focal length in pixels
@@ -391,7 +394,7 @@ while true {
         WireCodec.encodeFaceContours(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.compactMap(\.faceContour))),
         WireCodec.encodeTexts(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticText(time: t)])),
         WireCodec.encodeAnimals(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticAnimal(time: t)])),
-        WireCodec.encodePoses3D(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticPose3D(time: t)])),
+        WireCodec.encodePoses3D(DetectionFrame(width: frameWidth, height: frameHeight, detections: (0..<peopleCount).map { syntheticPose3D(time: t, index: $0, count: peopleCount) })),
         WireCodec.encodeBarcodes(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticBarcode(time: t)])),
         WireCodec.encodeAnimalPoses(DetectionFrame(width: frameWidth, height: frameHeight, detections: [syntheticAnimalPose(time: t)])),
         WireCodec.encodeHumans(DetectionFrame(width: frameWidth, height: frameHeight, detections: figures.map { syntheticHuman(around: $0.pose) })),

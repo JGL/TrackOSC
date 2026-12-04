@@ -19,7 +19,7 @@ struct Library3DPanel: View {
                 }
                 Section(store.library.folderURL?.lastPathComponent ?? "Your folder") {
                     if store.library.folderURL == nil {
-                        Text("Choose a folder: rigged models (.usdz, any humanoid skeleton) and sub-folders of parts.").font(.caption).foregroundStyle(.secondary)
+                        Text("Choose a folder of models: VRM, glTF or GLB, Mixamo\u{2019}s .dae, or USD (.usdz), on any humanoid skeleton; and sub-folders of parts.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     } else if store.library.user.isEmpty {
                         Text("No models in this folder yet.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -74,6 +74,7 @@ struct Library3DPanel: View {
         case .mannequin: "figure.stand"
         case .blocks: "cube"
         case .rigged: "figure.walk"
+        case .avatar: "figure.wave"
         case .parts: "folder"
         }
     }
@@ -97,6 +98,7 @@ struct RigPanel: View {
                         Text("Nothing is worn until a 3D body arrives.").font(.caption).foregroundStyle(.tertiary)
                     }
                 }
+                if let about = store.currentAbout, about.saysAnything { AboutModelBox(about: about) }
                 if !store.currentWarnings.isEmpty {
                     GroupBox {
                         VStack(alignment: .leading, spacing: 4) {
@@ -110,7 +112,7 @@ struct RigPanel: View {
                     bones(rig)
                 } else {
                     GroupBox("Rigged models") {
-                        Text("A rigged model can use any humanoid skeleton: the app works out which joint is which bone from the joints' names (Mixamo, Unreal, Blender's Rigify, VRoid, Apple's motion-capture rig and plain names such as \u{201C}Left Elbow\u{201D}) and from the skeleton's shape. When one is worn, its bones are listed here and can be corrected.")
+                        Text("A rigged model (VRM, glTF or GLB, Collada, USD) can use any humanoid skeleton. A VRM file lists its own bones; for the rest the app works out which joint is which bone from the joints' names (Mixamo, Unreal, Blender's Rigify, VRoid, Apple's motion-capture rig and plain names such as \u{201C}Left Elbow\u{201D}) and from the skeleton's shape. When one is worn, its bones are listed here and can be corrected.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -195,6 +197,57 @@ struct RigPanel: View {
     }
 }
 
+/// Who made a model and on what terms, as its file says (a VRM states both).
+struct AboutModelBox: View {
+    let about: AvatarAbout
+
+    var body: some View {
+        GroupBox("About this model") {
+            VStack(alignment: .leading, spacing: 4) {
+                if !about.name.isEmpty {
+                    Text(about.name + (about.version.isEmpty ? "" : " (version \(about.version))")).font(.callout.weight(.medium))
+                }
+                if !about.authors.isEmpty { line("By", about.authors.joined(separator: ", ")) }
+                if !about.copyright.isEmpty { line("Copyright", about.copyright) }
+                if !about.contact.isEmpty { line("Contact", about.contact) }
+                ForEach(about.references, id: \.self) { line("Reference", $0) }
+                if !about.terms.isEmpty {
+                    Divider()
+                    Text("Terms of use, as the file states them:").font(.caption2).foregroundStyle(.secondary)
+                    ForEach(about.terms) { term in line(term.label, term.value) }
+                }
+                link("Licence", about.licenceURL)
+                link("More terms", about.otherLicenceURL)
+                if !about.terms.isEmpty || !about.licenceURL.isEmpty {
+                    Text("TrackOSC shows these terms and does not enforce them: keeping to them is up to you.")
+                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                }
+                if !about.generator.isEmpty { line("Written by", about.generator) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func line(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+            Text(value).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func link(_ label: String, _ address: String) -> some View {
+        if let url = URL(string: address), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+                Link(address, destination: url).font(.caption).lineLimit(2)
+            }
+        } else if !address.isEmpty {
+            line(label, address)
+        }
+    }
+}
+
 struct Display3DPanel: View {
     @Bindable var store: Costumes3DStore
 
@@ -203,6 +256,8 @@ struct Display3DPanel: View {
             Section("Stage") {
                 Toggle("Mirror (like a mirror on the wall)", isOn: $store.mirror)
                 Toggle("Axis gnomon and camera marker", isOn: $store.showGnomon)
+                Toggle("Light toon models (VRM) like the others", isOn: $store.shadeToon)
+                    .help("VRM models are usually drawn with flat colour, as their makers meant; this lights them by the stage instead")
                 ColorPicker("Background", selection: Binding(get: { store.model.settings.stageBackground }, set: { store.model.settings.stageBackground = $0 }), supportsOpacity: false)
                 Button("Reset View") { store.resetView() }
             }

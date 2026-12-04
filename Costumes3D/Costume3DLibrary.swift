@@ -3,8 +3,12 @@
 //  TrackOSC 3D Costumes (macOS)
 //
 //  What can be worn: the built-in mannequin and blocks, the bundled Blocky
-//  rig, and the user's folder (model files = rigged costumes, sub-folders
-//  = parts sets), remembered as a bookmark and watched for changes.
+//  (USD) and Springy (VRM) models, and the user's folder, remembered as a
+//  bookmark and watched for changes. In that folder a USD file is a
+//  rigged costume; a .vrm, .glb, .gltf or .dae file is an avatar; a
+//  sub-folder of USD parts is a parts set; and a sub-folder holding an
+//  avatar file (a Mixamo download unzipped, say, with its textures) is
+//  that avatar.
 //
 
 import AppKit
@@ -15,6 +19,8 @@ enum Costume3DKind: Hashable {
     case mannequin
     case blocks
     case rigged(URL)
+    /// A glTF, GLB, VRM or Collada file.
+    case avatar(URL)
     case parts(URL)
 }
 
@@ -33,6 +39,8 @@ final class Costume3DLibrary {
     private(set) var changeCount = 0
 
     static let modelExtensions: Set<String> = ["usdz", "usd", "usda", "usdc", "reality"]
+    static let avatarExtensions = PreparedAvatar.avatarExtensions
+    private var lastSignature: [String] = []
     private static let bookmarkKey = "modelsFolderBookmark"
     private var watcher: DispatchSourceFileSystemObject?
     private var rescanTask: Task<Void, Never>?
@@ -50,7 +58,7 @@ final class Costume3DLibrary {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Use Folder"
-        panel.message = "Choose a folder of rigged models (.usdz) and parts sub-folders."
+        panel.message = "Choose a folder of models (.vrm, .glb, .gltf, .dae, .usdz) and parts sub-folders."
         guard panel.runModal() == .OK, let chosen = panel.url else { return }
         guard let data = try? chosen.bookmarkData(options: .withSecurityScope) else { folderError = "Could not remember that folder."; return }
         UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
@@ -88,6 +96,39 @@ final class Costume3DLibrary {
         watch()
     }
 
+    private static func sorted(_ folder: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? [])
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    /// The models directly inside a folder, and its sub-folders taken as parts sets or as avatars with their textures.
+    private static func scan(_ folder: URL, subfolders: Bool) -> [Costume3DEntry] {
+        var found: [Costume3DEntry] = []
+        for url in sorted(folder) {
+            let kind = url.pathExtension.lowercased()
+            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if isDirectory {
+                guard subfolders, kind != "fbm" else { continue }
+                let inside = sorted(url)
+                let avatars = inside.filter { avatarExtensions.contains($0.pathExtension.lowercased()) }
+                if !avatars.isEmpty {
+                    // A model with its pictures in a folder of its own: one entry per model, named for the folder if there is only one.
+                    for avatar in avatars {
+                        let name = avatars.count == 1 ? url.lastPathComponent : url.lastPathComponent + " / " + avatar.deletingPathExtension().lastPathComponent
+                        found.append(Costume3DEntry(id: avatar.path, name: name, kind: .avatar(avatar), isBundled: false))
+                    }
+                } else if inside.contains(where: { modelExtensions.contains($0.pathExtension.lowercased()) }) {
+                    found.append(Costume3DEntry(id: url.path, name: url.lastPathComponent + " (parts)", kind: .parts(url), isBundled: false))
+                }
+            } else if modelExtensions.contains(kind) {
+                found.append(Costume3DEntry(id: url.path, name: url.deletingPathExtension().lastPathComponent, kind: .rigged(url), isBundled: false))
+            } else if avatarExtensions.contains(kind) {
+                found.append(Costume3DEntry(id: url.path, name: url.deletingPathExtension().lastPathComponent, kind: .avatar(url), isBundled: false))
+            }
+        }
+        return found
+    }
+
     func rescan() {
         var found: [Costume3DEntry] = [
             Costume3DEntry(id: "mannequin", name: "Mannequin", kind: .mannequin, isBundled: true),
@@ -96,48 +137,53 @@ final class Costume3DLibrary {
         if let blocky = Bundle.main.url(forResource: "Blocky", withExtension: "usda") {
             found.append(Costume3DEntry(id: blocky.path, name: "Blocky (rigged)", kind: .rigged(blocky), isBundled: true))
         }
-        if let folderURL {
-            let urls = ((try? FileManager.default.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
-                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            for url in urls {
-                let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDirectory {
-                    let inside = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
-                    if inside.contains(where: { Self.modelExtensions.contains($0.pathExtension.lowercased()) }) {
-                        found.append(Costume3DEntry(id: url.path, name: url.lastPathComponent + " (parts)", kind: .parts(url), isBundled: false))
-                    }
-                } else if Self.modelExtensions.contains(url.pathExtension.lowercased()) {
-                    found.append(Costume3DEntry(id: url.path, name: url.deletingPathExtension().lastPathComponent, kind: .rigged(url), isBundled: false))
-                }
-            }
+        if let springy = Bundle.main.url(forResource: "Springy", withExtension: "vrm") {
+            found.append(Costume3DEntry(id: springy.path, name: "Springy (VRM)", kind: .avatar(springy), isBundled: true))
         }
+        if let folderURL { found += Self.scan(folderURL, subfolders: true) }
         // For checking from the command line: --models <folder> lists that folder's models too (it must be
         // somewhere the sandbox lets the app read, such as inside its own bundle).
         let arguments = CommandLine.arguments
         if let index = arguments.firstIndex(of: "--models"), index + 1 < arguments.count {
-            let folder = URL(fileURLWithPath: arguments[index + 1])
-            let urls = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            for url in urls where Self.modelExtensions.contains(url.pathExtension.lowercased()) {
-                found.append(Costume3DEntry(id: url.path, name: url.deletingPathExtension().lastPathComponent, kind: .rigged(url), isBundled: false))
-            }
+            found += Self.scan(URL(fileURLWithPath: arguments[index + 1]), subfolders: true)
         }
         entries = found
+        lastSignature = signature
+    }
+
+    /// Every entry's file with its size and date (for a parts set, each part's), so only a real change reloads anything.
+    private var signature: [String] {
+        entries.filter { !$0.isBundled }.flatMap { entry -> [String] in
+            let files: [URL]
+            switch entry.kind {
+            case .rigged(let url), .avatar(let url): files = [url]
+            case .parts(let folder): files = Self.sorted(folder).filter { Self.modelExtensions.contains($0.pathExtension.lowercased()) }
+            case .mannequin, .blocks: files = []
+            }
+            return files.map { url in
+                let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+                let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
+                return "\(entry.id)|\(url.lastPathComponent)|\(attributes?[.size] as? Int ?? -1)|\(modified)"
+            }
+        }
     }
 
     private func watch() {
         guard let folderURL else { return }
         let descriptor = open(folderURL.path, O_EVTONLY)
         guard descriptor >= 0 else { return }
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename, .delete, .attrib, .extend], queue: .main)
+        // Not .attrib: reading a file touches its attributes.
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename, .delete, .extend], queue: .main)
         source.setEventHandler { [weak self] in
             guard let self else { return }
             rescanTask?.cancel()
             rescanTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(400))
                 guard let self, !Task.isCancelled else { return }
+                let before = lastSignature
                 rescan()
-                changeCount += 1
+                // The app's own notes beside a model (its bone choices) change the folder but not the models.
+                if signature != before { changeCount += 1 }
             }
         }
         source.setCancelHandler { close(descriptor) }

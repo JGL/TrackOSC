@@ -2,8 +2,9 @@
 //  TrackOSC3DCostumesApp.swift
 //  TrackOSC 3D Costumes (macOS)
 //
-//  Dresses the 3D body pose (/poses3d/arr) in rigged USDZ models on
-//  Apple's motion-capture skeleton, folders of parts, or a mannequin.
+//  Dresses the 3D body pose (/poses3d/arr) in rigged models on any
+//  humanoid skeleton (VRM, glTF, Collada, USD), folders of parts, or a
+//  mannequin.
 //
 
 import SwiftUI
